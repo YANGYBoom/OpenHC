@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 无线自动回连（配对过的手机靠近时自己连上，不用再扫码） -->
-    <string name="wireless_phase_auto">等已配对的手机回连</string>
-    <string name="wireless_hint_auto">配对过的手机靠近车机（手机开着蓝牙）会自己连上来，有时要在手机上点一下提醒。新手机请扫下面的二维码。</string>
-    <string name="wireless_auto_notification_text">正在等已配对的手机回连</string>
+    <string name="wireless_phase_auto">等待手机连接</string>
+    <string name="wireless_hint_auto">手机蓝牙开着、靠近车机会自动连上来，连上后直接进入投屏。</string>
+    <string name="wireless_auto_notification_text">正在等待手机连接</string>
+    <string name="wireless_standby_scan">扫码连接新手机</string>
+    <string name="wireless_standby_collapse">收起二维码</string>
 
     <!-- 这次连接里的 BLE 广播 -->
     <string name="wireless_beacon_starting">BLE 广播：正在打开…</string>

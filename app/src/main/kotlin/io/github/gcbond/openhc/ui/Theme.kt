@@ -29,14 +29,14 @@ internal object Palette {
 
     private fun pick(dark: Long, light: Long) = Color(if (this.dark) dark else light)
 
-    /** 页面底色。 */
-    val Background get() = pick(0xFF0D1117, 0xFFF2F4F7)
+    /** 页面底色（鸿蒙座舱风的深蓝黑）。 */
+    val Background get() = pick(0xFF0A0F1A, 0xFFF2F4F7)
 
-    /** 卡片、分组框。 */
-    val Card get() = pick(0xFF161B22, 0xFFFFFFFF)
+    /** 卡片、分组框（深色时略亮的蓝黑玻璃感）。 */
+    val Card get() = pick(0xFF141C2B, 0xFFFFFFFF)
 
-    /** 卡片描边：浅色时白卡片放在浅灰底上要一圈细线，深色时不画。 */
-    val CardBorder get() = pick(0x00000000, 0xFFE3E7ED)
+    /** 卡片描边：浅色时白卡片放在浅灰底上要一圈细线；深色时一圈很淡的亮线。 */
+    val CardBorder get() = pick(0x1FFFFFFF, 0xFFE3E7ED)
     val Text get() = pick(0xFFF0F3F7, 0xFF0F172A)
 
     /** 比正文淡一档、仍要读的文字（卡片里的一句话说明）。 */
@@ -59,8 +59,8 @@ internal object Palette {
     /** 好的状态（开着、已连上）的小圆点。 */
     val Positive get() = pick(0xFF3DD68C, 0xFF16A34A)
 
-    /** 主按钮、开关打开、选项选中。上面的字用 [OnAccent]。 */
-    val On get() = Color(0xFF2563EB)
+    /** 主按钮、开关打开、选项选中（鸿蒙蓝）。上面的字用 [OnAccent]。 */
+    val On get() = pick(0xFF0A59F7, 0xFF2563EB)
     val OnAccent get() = Color.White
     val SwitchOff get() = pick(0xFF3A4352, 0xFFCBD2DC)
 
@@ -97,7 +97,7 @@ internal object Dimens {
 
     /** 低于这个高度算矮屏：字号、间距收一档。 */
     val CompactHeight = 560.dp
-    val CardRadius = 20.dp
+    val CardRadius = 28.dp
     val CardPadding = 24.dp
     val CardPaddingCompact = 16.dp
 }

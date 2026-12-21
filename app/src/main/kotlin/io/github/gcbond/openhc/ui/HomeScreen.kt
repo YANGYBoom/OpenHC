@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -89,7 +90,10 @@ internal fun HomeScreen(
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(Palette.Background)
+            .background(
+                if (Palette.dark) Brush.verticalGradient(listOf(Color(0xFF0C1526), Color(0xFF070B14)))
+                else Brush.verticalGradient(listOf(Palette.Background, Palette.Background)),
+            )
             .systemBarsPadding(),
     ) {
         val compact = maxHeight < Dimens.CompactHeight
@@ -175,7 +179,9 @@ private fun ConnectCard(
             wireless.phase != WirelessPhase.IDLE -> {
                 val qr = wireless.qrCode.takeIf { wireless.phase == WirelessPhase.WAITING_FOR_SCAN }
                 if (qr != null) {
-                    WirelessScanContent(wireless, qr, wirelessActions, fillHeight, wide)
+                    // 自动待机等手机：车机待机画面（大时钟 + 等待连接），二维码收在「扫码连接新手机」里。
+                    if (wireless.autoReconnect) WirelessStandbyContent(wireless, qr, wirelessActions, fillHeight, wide)
+                    else WirelessScanContent(wireless, qr, wirelessActions, fillHeight, wide)
                 } else {
                     Hero(
                         fillHeight,

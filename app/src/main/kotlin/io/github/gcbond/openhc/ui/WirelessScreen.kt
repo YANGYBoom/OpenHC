@@ -29,6 +29,31 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.gcbond.openhc.R
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import java.util.Calendar
+import java.util.Locale
+import kotlinx.coroutines.delay
 import io.github.gcbond.openhc.wireless.AutoHold
 import io.github.gcbond.openhc.wireless.WirelessNotice
 import io.github.gcbond.openhc.wireless.WirelessPhase
@@ -163,6 +188,156 @@ private fun ScanTexts(state: WirelessUiState) {
     state.notice?.let { Line(wirelessNoticeText(it), Palette.Warn) }
     Line(wirelessNetworkText(state), Palette.Muted)
     state.beacon?.let { wirelessBeaconText(it) }?.let { Line(it, Palette.Muted) }
+}
+
+/**
+ * 自动待机（等手机连接）时的车机待机画面：大时钟 + 日期，中间是呼吸的无线图标和「等待手机连接」。
+ * 二维码不直接摊在首页上，点「扫码连接新手机」才展开（给新手机配对用），再点「收起二维码」回到待机画面。
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ColumnScope.WirelessStandbyContent(
+    state: WirelessUiState,
+    qr: String,
+    actions: WirelessActions,
+    fillHeight: Boolean,
+    wide: Boolean,
+) {
+    val compact = LocalCompact.current
+    var showQr by rememberSaveable { mutableStateOf(false) }
+    Column(
+        Modifier
+            .then(if (fillHeight) Modifier.weight(1f) else Modifier.verticalScroll(rememberScrollState()))
+            .fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        if (!showQr) {
+            StandbyClock(compact)
+            Spacer(Modifier.height(if (compact) 8.dp else 16.dp))
+            PulsingWifiTile(compact)
+            Spacer(Modifier.height(if (compact) 10.dp else 16.dp))
+            Text(
+                wirelessPhaseTitle(state),
+                style = UiType.cardTitle(compact),
+                color = Palette.Text,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(6.dp))
+            CompositionLocalProvider(LocalCenteredText provides true) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    BodyText(wirelessHint(state))
+                    if (state.addressMismatch) Line(stringResource(R.string.wireless_warning_manual_address), Palette.Warn)
+                    state.notice?.let { Line(wirelessNoticeText(it), Palette.Warn) }
+                }
+            }
+            Spacer(Modifier.height(if (compact) 14.dp else 22.dp))
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                PillButton(stringResource(R.string.wireless_standby_scan), { showQr = true })
+                StopButton(state, actions)
+            }
+        } else {
+            Text(
+                stringResource(R.string.wireless_standby_scan),
+                style = UiType.cardTitle(compact),
+                color = Palette.Text,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            BoxWithConstraints(
+                (if (fillHeight && wide) Modifier.weight(1f) else Modifier)
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                val pin = state.pinCode
+                val height = if (constraints.hasBoundedHeight) maxHeight.value else 360f
+                QrAndPin(qr, pin, QrPinLayout.plan(maxWidth.value, height, pin?.length ?: 0, compact))
+            }
+            CompositionLocalProvider(LocalCenteredText provides true) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    BodyText(wirelessHint(state))
+                    if (state.addressMismatch) Line(stringResource(R.string.wireless_warning_manual_address), Palette.Warn)
+                    state.notice?.let { Line(wirelessNoticeText(it), Palette.Warn) }
+                }
+            }
+            Spacer(Modifier.height(if (compact) 10.dp else 16.dp))
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                PillButton(stringResource(R.string.wireless_standby_collapse), { showQr = false }, primary = false)
+                StopButton(state, actions)
+            }
+        }
+    }
+}
+
+/** 待机大时钟 + 日期（每分钟刷新一次）。 */
+@Composable
+private fun StandbyClock(compact: Boolean) {
+    var now by remember { mutableStateOf(Calendar.getInstance()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val c = Calendar.getInstance()
+            now = c
+            val ms = 60_000L - (c.get(Calendar.SECOND) * 1000L + c.get(Calendar.MILLISECOND))
+            delay(ms.coerceAtLeast(500L))
+        }
+    }
+    val weeks = arrayOf("周日", "周一", "周二", "周三", "周四", "周五", "周六")
+    Text(
+        String.format(Locale.US, "%02d:%02d", now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE)),
+        style = TextStyle(fontSize = if (compact) 52.sp else 76.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp),
+        color = Palette.Text,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Text(
+        "${now.get(Calendar.MONTH) + 1}月${now.get(Calendar.DAY_OF_MONTH)}日 ${weeks[now.get(Calendar.DAY_OF_WEEK) - 1]}",
+        style = UiType.cardText(compact),
+        color = Palette.Muted,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/** 中间呼吸的无线图标：外圈扩散淡出的圆环 + 圆形底里的 Wi-Fi 图标。 */
+@Composable
+private fun PulsingWifiTile(compact: Boolean) {
+    val transition = rememberInfiniteTransition(label = "standby")
+    val pulse by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart),
+        label = "pulse",
+    )
+    val base = if (compact) 68.dp else 92.dp
+    val spread = 44.dp
+    Box(Modifier.size(base + spread), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(base + spread * pulse)
+                .alpha((1f - pulse) * 0.55f)
+                .border(2.dp, Palette.Accent, CircleShape),
+        )
+        Box(
+            Modifier
+                .size(base)
+                .clip(CircleShape)
+                .background(Palette.Tint)
+                .border(1.dp, Palette.Accent.copy(alpha = 0.35f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Glyphs.Wifi, contentDescription = null, tint = Palette.Accent, modifier = Modifier.size(base * 0.46f))
+        }
+    }
 }
 
 /** 二维码外面补的白边占边长的比例（约 2 个模块）。 */
