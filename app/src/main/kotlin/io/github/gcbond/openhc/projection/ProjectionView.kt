@@ -12,6 +12,7 @@ import android.view.MotionEvent
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.view.ViewConfiguration
 import android.view.Window
 import android.widget.FrameLayout
 import io.github.gcbond.openhc.connection.DisplayArea
@@ -21,6 +22,8 @@ import io.github.gcbond.openhc.platform.media.TouchMapper
 import io.github.gcbond.openhc.platform.media.VideoDecoder
 import io.github.gcbond.openhc.platform.media.VideoViewport
 import io.github.gcbond.openhc.platform.media.onMotionEvent
+import io.github.gcbond.openhc.settings.AppSettings
+import kotlin.math.hypot
 
 /**
  * 投屏视图：按视频宽高比显示解码出来的手机画面（居中、黑边），把触摸换算成发给手机的 [HiSightInput]。
@@ -55,6 +58,17 @@ class ProjectionView @JvmOverloads constructor(
     /** 换算好的触摸事件，在主线程上依次回调；没设置时触摸照常跟踪但不发出。 */
     var onInput: ((HiSightInput) -> Unit)? = null
 
+    /**
+     * 浮在画面上的 OpenHC 设置入口（[SettingsBadgeView]，可拖动，位置记在 [AppSettings.floatingBadgeX] /
+     * [floatingBadgeY]）被点了。为 null 时不显示这个入口。入口自己消费掉触摸，不会转给手机。
+     */
+    var onSettingsClick: (() -> Unit)? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            settingsBadge.visibility = if (value == null) GONE else VISIBLE
+        }
+
     /** 挂到窗口上时是否藏起状态栏和导航栏（离开窗口时恢复）。 */
     var immersive: Boolean = true
         set(value) {
@@ -66,6 +80,18 @@ class ProjectionView @JvmOverloads constructor(
 
     private val surfaceView = SurfaceView(context)
     private val touchMapper = TouchMapper(edgeSlopPx = EDGE_SLOP_DP * resources.displayMetrics.density)
+    private val settingsBadge = SettingsBadgeView(context)
+    private val settings = AppSettings(context)
+    private val badgeMarginPx = BADGE_MARGIN_DP * resources.displayMetrics.density
+    private val badgeTouchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+    /** 设置入口的位置比例（0~1）；NaN 表示还没从设置里读出来。 */
+    private var badgeFractionX = Float.NaN
+    private var badgeFractionY = Float.NaN
+    private var badgeDownRawX = 0f
+    private var badgeDownRawY = 0f
+    private var badgeStartX = 0f
+    private var badgeStartY = 0f
+    private var badgeDragging = false
     private var surface: Surface? = null
     private var surfaceListener: SurfaceListener? = null
     private var attachedDecoder: VideoDecoder? = null
@@ -77,6 +103,12 @@ class ProjectionView @JvmOverloads constructor(
         setBackgroundColor(Color.BLACK)
         keepScreenOn = true
         addView(surfaceView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        badgeFractionX = settings.floatingBadgeX
+        badgeFractionY = settings.floatingBadgeY
+        settingsBadge.visibility = GONE
+        settingsBadge.setOnClickListener { onSettingsClick?.invoke() }
+        settingsBadge.setOnTouchListener { _, event -> onBadgeTouch(event) }
+        addView(settingsBadge, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         surfaceView.holder.addCallback(object : SurfaceHolder.Callback {
             override fun surfaceCreated(holder: SurfaceHolder) = updateSurface(holder.surface)
 
@@ -149,6 +181,7 @@ class ProjectionView @JvmOverloads constructor(
         val viewport = viewportFor(right - left, bottom - top)
         if (viewport != null) surfaceView.layout(viewport.left, viewport.top, viewport.right, viewport.bottom)
         deliver(touchMapper.setViewport(viewport))
+        placeBadge()
     }
 
     /**
@@ -172,6 +205,10 @@ class ProjectionView @JvmOverloads constructor(
     // 触摸原样转给手机，本地没有点击动作，无障碍的 performClick 没有意义。
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            // 整组手势改成不缓冲下发：触摸采样一到就送过来，不攒到屏幕刷新节拍再重采样，拖动更跟手。
+            requestUnbufferedDispatch(event)
+        }
         deliver(touchMapper.onMotionEvent(event))
         return true
     }
@@ -226,6 +263,72 @@ class ProjectionView @JvmOverloads constructor(
         for (touch in touches) listener(touch)
     }
 
+    // ---------------------------------------------------------------- 设置入口（可拖动）
+
+    private fun badgeMinX(): Float = badgeMarginPx
+    private fun badgeMaxX(): Float = maxOf(badgeMarginPx, width - settingsBadge.width - badgeMarginPx)
+    private fun badgeMinY(): Float = badgeMarginPx
+    private fun badgeMaxY(): Float = maxOf(badgeMarginPx, height - settingsBadge.height - badgeMarginPx)
+
+    /** 按记下的比例摆到当前视图里（首次布局、旋转、视频尺寸变化后都会重新摆）。 */
+    private fun placeBadge() {
+        if (settingsBadge.width <= 0 || settingsBadge.height <= 0 || width <= 0 || height <= 0) return
+        settingsBadge.x = badgeMinX() + badgeFractionX * (badgeMaxX() - badgeMinX())
+        settingsBadge.y = badgeMinY() + badgeFractionY * (badgeMaxY() - badgeMinY())
+    }
+
+    /** 把入口当前位置换算回比例；[save] 为 true 时同时写进设置，下次连接、重启后还在原处。 */
+    private fun rememberBadgePosition(save: Boolean) {
+        val spanX = badgeMaxX() - badgeMinX()
+        val spanY = badgeMaxY() - badgeMinY()
+        badgeFractionX = if (spanX > 0f) ((settingsBadge.x - badgeMinX()) / spanX).coerceIn(0f, 1f) else 1f
+        badgeFractionY = if (spanY > 0f) ((settingsBadge.y - badgeMinY()) / spanY).coerceIn(0f, 1f) else 1f
+        if (save) {
+            settings.floatingBadgeX = badgeFractionX
+            settings.floatingBadgeY = badgeFractionY
+        }
+    }
+
+    // 入口的触摸：移动不超过触摸阈值算点击（performClick → onSettingsClick），超过后改为拖动，
+    // 只挪自己的位置、钳在视图内，不送给手机。全程消费掉，不会漏给底下的投屏画面。
+    @SuppressLint("ClickableViewAccessibility")
+    private fun onBadgeTouch(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                badgeDownRawX = event.rawX
+                badgeDownRawY = event.rawY
+                badgeStartX = settingsBadge.x
+                badgeStartY = settingsBadge.y
+                badgeDragging = false
+                settingsBadge.isPressed = true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = event.rawX - badgeDownRawX
+                val dy = event.rawY - badgeDownRawY
+                if (!badgeDragging && hypot(dx, dy) > badgeTouchSlop) {
+                    badgeDragging = true
+                    settingsBadge.isPressed = false
+                }
+                if (badgeDragging) {
+                    settingsBadge.x = (badgeStartX + dx).coerceIn(badgeMinX(), badgeMaxX())
+                    settingsBadge.y = (badgeStartY + dy).coerceIn(badgeMinY(), badgeMaxY())
+                    rememberBadgePosition(save = false)
+                }
+            }
+            MotionEvent.ACTION_UP -> {
+                settingsBadge.isPressed = false
+                if (badgeDragging) rememberBadgePosition(save = true) else settingsBadge.performClick()
+                badgeDragging = false
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                settingsBadge.isPressed = false
+                if (badgeDragging) rememberBadgePosition(save = true)
+                badgeDragging = false
+            }
+        }
+        return true
+    }
+
     /** 「全屏显示」：false 时只藏状态栏、保留底部导航栏（见 [SystemBars.hide]）。在 [immersive] 之前设。 */
     var fullScreen: Boolean = true
 
@@ -256,5 +359,8 @@ class ProjectionView @JvmOverloads constructor(
 
         /** 按下点在黑边里、离画面边缘不超过这个距离时仍然接受（钳到边缘），方便从边缘滑入的手势。 */
         const val EDGE_SLOP_DP = 24f
+
+        /** 设置入口离视图边缘（或拖动后贴边）的最小距离。 */
+        const val BADGE_MARGIN_DP = 14f
     }
 }

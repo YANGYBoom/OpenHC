@@ -95,6 +95,18 @@ class AppSettings(context: Context) {
             if (value.isNullOrBlank()) remove(KEY_WINDOW_AREA) else putString(KEY_WINDOW_AREA, value)
         }
 
+    /**
+     * 投屏画面上 OpenHC 设置入口（「HC」圆标）的位置，按它在视图内可移动范围的比例存（0~1：x、y 都是 0 在左上，
+     * 1 在右下），默认右下角。换屏幕尺寸后按比例还原。
+     */
+    var floatingBadgeX: Float
+        get() = prefs.getFloat(KEY_BADGE_X, 1f).coerceIn(0f, 1f)
+        set(value) = prefs.edit { putFloat(KEY_BADGE_X, value.coerceIn(0f, 1f)) }
+
+    var floatingBadgeY: Float
+        get() = prefs.getFloat(KEY_BADGE_Y, 1f).coerceIn(0f, 1f)
+        set(value) = prefs.edit { putFloat(KEY_BADGE_Y, value.coerceIn(0f, 1f)) }
+
     private companion object {
         const val FILE = "openhc-settings"
         const val KEY_FPS = "fps"
@@ -108,5 +120,7 @@ class AppSettings(context: Context) {
         const val KEY_DARK_THEME = "dark_theme"
         const val KEY_PROJECTION_AREA = "projection_area"
         const val KEY_WINDOW_AREA = "window_area"
+        const val KEY_BADGE_X = "floating_badge_x"
+        const val KEY_BADGE_Y = "floating_badge_y"
     }
 }

@@ -366,9 +366,17 @@ private fun AppRoot(
     val context = LocalContext.current
     // 进设置页时「下次连接才生效」各项的值；回首页时对比，正在进行的连接用不上的改动弹框提醒。
     var settingsOnEntry by remember { mutableStateOf<Map<PendingSetting, String>?>(null) }
+    // 设置页是从投屏画面右下角的入口进来的：返回时直接回投屏画面（还在投屏、且没有要提醒的改动时）。
+    var settingsOpenedFromProjection by remember { mutableStateOf(false) }
     var reconnectReminder by remember { mutableStateOf<List<PendingSetting>>(emptyList()) }
     var reminderWhileProjecting by remember { mutableStateOf(false) }
     val openSettings = {
+        settingsOpenedFromProjection = false
+        settingsOnEntry = pendingSettingsSnapshot(context, settings)
+        screen = Screen.SETTINGS
+    }
+    val openSettingsFromProjection = {
+        settingsOpenedFromProjection = true
         settingsOnEntry = pendingSettingsSnapshot(context, settings)
         screen = Screen.SETTINGS
     }
@@ -396,19 +404,25 @@ private fun AppRoot(
     val closeSettings = {
         val before = settingsOnEntry
         settingsOnEntry = null
-        if (before != null) {
-            reconnectReminder = ReconnectReminder.changed(
+        val reminder = if (before != null) {
+            ReconnectReminder.changed(
                 before,
                 pendingSettingsSnapshot(context, settings),
                 wiredActive = ReconnectReminder.wiredUsesOldSettings(state.phase),
                 wirelessActive = ReconnectReminder.wirelessUsesOldSettings(wState.phase),
             )
-            reminderWhileProjecting = state.phase == Phase.PROJECTING || wirelessProjecting
+        } else {
+            emptyList()
         }
+        reconnectReminder = reminder
+        reminderWhileProjecting = state.phase == Phase.PROJECTING || wirelessProjecting
         wireless.onSettingsClosed()
-        screen = Screen.HOME
+        // 从投屏画面进来的：改完直接回投屏画面；有要提醒的改动或连接已经结束就回首页（提醒框在首页弹）。
+        val stillProjecting = if (projectionWireless) wirelessProjecting else state.phase == Phase.PROJECTING
+        screen = if (settingsOpenedFromProjection && stillProjecting && reminder.isEmpty()) Screen.PROJECTION else Screen.HOME
+        settingsOpenedFromProjection = false
     }
-    // 返回键：设置页、投屏页都回首页；投屏时连接保持，可以再回到投屏画面。
+    // 返回键：设置页、投屏页都回首页（从投屏画面进的设置页回投屏画面）；投屏时连接保持，可以再回到投屏画面。
     BackHandler(enabled = screen != Screen.HOME) {
         if (screen == Screen.SETTINGS) closeSettings() else screen = Screen.HOME
     }
@@ -447,9 +461,9 @@ private fun AppRoot(
             SettingsScreen(settings, screenSpec, systemBluetooth, onBack = closeSettings)
         }
         Screen.PROJECTION -> if (projectionWireless) {
-            ProjectionScreen(wState.projection, wDecoder, wTouchResets, onInput = wireless::sendInput)
+            ProjectionScreen(wState.projection, wDecoder, wTouchResets, onInput = wireless::sendInput, onOpenSettings = openSettingsFromProjection)
         } else {
-            ProjectionScreen(state, decoder, touchResets, onInput = controller::sendInput)
+            ProjectionScreen(state, decoder, touchResets, onInput = controller::sendInput, onOpenSettings = openSettingsFromProjection)
         }
     }
     if (reconnectReminder.isNotEmpty() && screen == Screen.HOME) {

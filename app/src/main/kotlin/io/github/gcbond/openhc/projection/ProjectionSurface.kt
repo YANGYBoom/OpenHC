@@ -13,6 +13,7 @@ import io.github.gcbond.openhc.platform.media.VideoDecoder
  * [ProjectionView] 的 Compose 包装：显示 [decoder] 的画面，触摸换算后交给 [onInput]（主线程）。
  * [videoWidth]、[videoHeight] 来自解码器的 onVideoSizeChanged，0 表示还不知道（画面先铺满、触摸先不发）。
  * [touchResetKey] 每变一次，就调一次 [ProjectionView.resetTouches]（发送端报告触摸状态对不上时）。
+ * 画面右下角的「HC」设置入口是 [ProjectionView] 里的原生子视图（可拖动、位置会记住），点了回调 [onOpenSettings]。
  * 离开组合时解绑解码器；解码器本身由调用方创建和关闭。
  */
 @Composable
@@ -25,8 +26,10 @@ fun ProjectionSurface(
     immersive: Boolean = true,
     fullScreen: Boolean = true,
     touchResetKey: Int = 0,
+    onOpenSettings: () -> Unit = {},
 ) {
     val latestOnInput by rememberUpdatedState(onInput)
+    val latestOnOpenSettings by rememberUpdatedState(onOpenSettings)
     // 已经处理过的 touchResetKey；第一次组合时的值不触发。
     val appliedReset = remember { intArrayOf(touchResetKey) }
     AndroidView(
@@ -34,6 +37,7 @@ fun ProjectionSurface(
             val startedFullScreen = fullScreen
             ProjectionView(context).apply {
                 this.onInput = { latestOnInput(it) }
+                this.onSettingsClick = { latestOnOpenSettings() }
                 // 首次布局就要知道这次连接的全屏设置：实测投屏区域要带上它（见 ProjectionView.onSizeChanged）。
                 this.fullScreen = startedFullScreen
             }
