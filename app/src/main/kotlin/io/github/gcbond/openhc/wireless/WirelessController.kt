@@ -228,7 +228,10 @@ class WirelessController(
         val bluetoothState = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 val on = intent?.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR) == BluetoothAdapter.STATE_ON
-                if (on) post { refreshIdleStatus("蓝牙打开了") }
+                if (on) post {
+                    refreshIdleStatus("蓝牙打开了")
+                    ensureAutoWait("蓝牙打开了")
+                }
             }
         }
         try {
@@ -285,9 +288,11 @@ class WirelessController(
         teardown(current)
     }
 
-    /** 界面回到前台（含开机自动打开）：「自动连接手机」开着就拨最近连成功的那台（一次蓝牙连接只拨一次）。 */
+    /** 界面回到前台（含开机自动打开）：「自动连接手机」开着就拨最近连成功的那台（一次蓝牙连接只拨一次）；没拨就待机等手机。 */
     fun onAppForeground() = post {
         dialFromUi("界面回到前台")
+        // 像原车车机一样：空闲就自动待机等已配对的手机回连（开着蓝牙监听和 BLE 广播），不用点「开始连接」。
+        ensureAutoWait("界面回到前台")
         // 在后台申请热点会被系统拒绝：回到前台时补一次（已经开着或在申请时什么都不做）。
         if (hotspotStandby) warmHotspot()
     }
@@ -320,6 +325,7 @@ class WirelessController(
                 return@post
             }
             refreshIdleStatus("有线连接结束了")
+            ensureAutoWait("有线连接结束了")
         }
     }
 
@@ -335,6 +341,7 @@ class WirelessController(
     /** 从设置页回来：设置可能改了（例如刚打开「自动连接手机」），照界面回到前台一样看要不要拨。 */
     fun onSettingsClosed() = post {
         if (attempt == null) dialFromUi("从设置页回来")
+        ensureAutoWait("从设置页回来")
     }
 
     /**
@@ -373,6 +380,7 @@ class WirelessController(
         cancelAutoRetry()
         if (!wirelessPrefs.wiredOnly) {
             refreshIdleStatus("关掉了只用数据线连接")
+            ensureAutoWait("关掉了只用数据线连接")
             return@post
         }
         val current = attempt
@@ -393,6 +401,7 @@ class WirelessController(
     fun onConnectOnBluetoothChanged() = post {
         syncBluetoothReceiver()
         refreshIdleStatus("切了自动连接手机")
+        ensureAutoWait("切了自动连接手机")
     }
 
     /**
@@ -688,6 +697,42 @@ class WirelessController(
     }
 
     /**
+     * 像原车车机一样待机等手机：没在连接、条件都满足（「自动连接手机」开着、没有点过停止、没有有线在连接……）时，
+     * 自动进入一次等待（[Kind.AUTO]：开着蓝牙控制监听和 BLE 广播，不用点「开始连接」）；手机 HiCar 回连或靠近时自己连上来。
+     * 已经开始了返回 true。拨手机由 [dialFromUi] / [beginReconnect] 管，这里只负责被动等。
+     */
+    private fun ensureAutoWait(why: String): Boolean {
+        if (attempt != null || waitingForUi || restartPending) return false
+        if (userStopped) return false
+        val hold = ReconnectPolicy.hold(reconnectConditions())
+        // 界面在前台时不需要悬浮窗权限（那只用于手机蓝牙连上时后台把界面带出来拨手机）。
+        if (hold != AutoHold.READY && hold != AutoHold.OVERLAY_MISSING) return false
+        Log.i(TAG, "自动进入待机等待（$why）：开着蓝牙监听和 BLE 广播，手机 HiCar 会自己连上来")
+        begin(Kind.AUTO)
+        return attempt != null
+    }
+
+    /** 隔 [delayMillis] 再进入待机等待（手机连上了却没投屏成时，别立刻反复重开）。 */
+    private fun scheduleAutoWait(why: String, delayMillis: Long) {
+        cancelAutoRetry()
+        lateinit var run: Runnable
+        run = Runnable {
+            if (autoRetry === run) {
+                autoRetry = null
+                autoRetryPending = false
+                post {
+                    refreshIdleStatus("待机等待（$why）")
+                    ensureAutoWait(why)
+                }
+            }
+        }
+        autoRetry = run
+        autoRetryPending = true
+        handler.postDelayed(run, delayMillis)
+        notifyHost()
+    }
+
+    /**
      * 界面在前台时（回到前台、开机自动打开、从设置页回来）拨最近连成功的那台。能查到手机蓝牙连没连着车机时只在连着时拨，
      * 有线在等插线也请它让出；查不到时照拨（手机不在就连不上，热点要等连上手机的蓝牙才开，不碰车机 WiFi），但不打断有线。
      */
@@ -721,6 +766,8 @@ class WirelessController(
             is ReconnectTriggers.Decision.Dial -> beginReconnect(decision.address, "手机蓝牙连上了", preemptWired = true)
             is ReconnectTriggers.Decision.Skip -> Log.i(TAG, "手机蓝牙连上了，不拨：${decision.reason}")
         }
+        // 没拨成（冷却、正在连别的…）也先把待机等待开起来：手机 HiCar 正准备连过来时，车机的蓝牙监听得是开着的。
+        if (attempt == null) ensureAutoWait("手机蓝牙连上了")
     }
 
     private fun onPhoneBluetoothDisconnected(address: String) {
@@ -730,6 +777,7 @@ class WirelessController(
             userStopped = false
             refreshIdleStatus("手机蓝牙断开了")
         }
+        ensureAutoWait("手机蓝牙断开了")
     }
 
     /**
@@ -1320,6 +1368,15 @@ class WirelessController(
             if (attempt != null) return
         }
         refreshIdleStatus("上一次连接结束")
+        // 像原车车机一样待机：手机离开/掉线自己结束后，自动重新开起等待，手机回来时自己连上；
+        // 用户点了停止、让给有线、仅有线、前台服务被系统结束时（stopReason 非空）不自动等。
+        if (current.stopReason == null && !restartPending) {
+            if (current.phoneSeen && !current.projected) {
+                scheduleAutoWait("上次手机连上了却没投屏成", AUTO_WAIT_RETRY_DELAY_MS)
+            } else {
+                ensureAutoWait("上一次连接自己结束")
+            }
+        }
     }
 
     // ---------------------------------------------------------------- 前台服务
@@ -1379,8 +1436,9 @@ class WirelessController(
         // 车机主动回连要等车机连上手机的蓝牙控制通道才开：手机不在旁边时不顶掉车机自己的 WiFi。
         // 建直连组的连接不开热点（开热点会停掉车机 WiFi，组就建不起来了）。
         // 用车机自带热点的连接也不开：开本地热点会把车主开的热点挤掉。
+        // 自动待机（等手机回连）也等手机蓝牙连上再开：手机不在旁边时别顶掉车机自己的 WiFi。
         val wanted = current != null && !current.directGroup && current.carHotspot == null &&
-            (current.kind != Kind.RECONNECT || current.phoneSeen) &&
+            (current.kind == Kind.MANUAL || current.phoneSeen) &&
             !wirelessPrefs.wiredOnly && !wiredActive()
         if (wanted == hotspotStandby) return
         hotspotStandby = wanted
@@ -1401,6 +1459,9 @@ class WirelessController(
     private companion object {
         /** 选了车机自带热点却没填名称密码。 */
         const val CAR_HOTSPOT_MISSING = "无线方式选了「车机自带热点」，但还没在设置里填热点名和密码"
+
+        /** 手机连上过却没投屏成，自动待机隔多久再重开（毫秒）。 */
+        const val AUTO_WAIT_RETRY_DELAY_MS = 8_000L
 
         /** 同一台手机两次车机主动回连之间至少隔这么久。 */
         const val RECONNECT_COOLDOWN_MS = 60_000L
