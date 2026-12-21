@@ -168,6 +168,25 @@ class SocketRunnerTest {
     }
 
     @Test
+    fun abortDropsConnectionsWithoutGracefulStop() {
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { phone ->
+            val session = ScriptedSession()
+            session.onStart = { listOf(SessionAction.Connect(1, SessionChannel.VIDEO, "127.0.0.1", phone.localPort)) }
+            session.onConnect = { id -> listOf(SessionAction.Write(id, "hi".bytes())) }
+            val runner = runner(session)
+            phone.accept().use { peer ->
+                val input = peer.getInputStream()
+                assertEquals("hi", input.readExactly(2))
+                runner.abort()
+                runner.close()
+                assertEquals(-1, input.read(), "强制断开后连接直接关掉")
+            }
+            assertTrue(runner.isTerminated)
+            assertTrue(session.calls.none { it == "stop" }, "abort 不按协议收尾：${session.calls}")
+        }
+    }
+
+    @Test
     fun everyThreadReportsItsChannelWhenItStarts() {
         ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { phone ->
             val started: MutableList<SessionChannel?> = Collections.synchronizedList(ArrayList())

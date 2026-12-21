@@ -363,7 +363,8 @@ class WirelessController(
         apply(WirelessSignal.StopRequested)
         current.stopReason = StopReason.RESTART
         current.causes.onUserStop()
-        teardown(current)
+        // 不收尾告别（不发 TEARDOWN）：手机 HiCar 会自己连回来，不用在手机上再点一次连接或重新扫码。
+        teardown(current, abrupt = true)
     }
 
     /** 设置里切了「只用数据线连接」：开 → 手机还没连上的无线（等扫码、在拨）立刻停，之后不做无线；关 → 刷新空闲说明。 */
@@ -1233,14 +1234,24 @@ class WirelessController(
         }
     }
 
-    /** 按顺序收尾，见类注释。可重复调用。 */
-    private fun teardown(current: Attempt) {
+    /**
+     * 按顺序收尾，见类注释。可重复调用。
+     * [abrupt] 为 true 时不按协议跟手机道别（不发 TEARDOWN）：直接拆掉热点和蓝牙、断开连接，手机看到的是连接突然断了，
+     * 会留在 HiCar 里自己连回新开起来的车机（实测和强杀进程一样，几秒内手机主动连回，不用重新扫码）。
+     */
+    private fun teardown(current: Attempt, abrupt: Boolean = false) {
         if (current.tearingDown) return
         current.tearingDown = true
         current.inputReady = false
         MediaKeys.gone(current.keys)
         // 0. 先停广播：收尾可能要几秒，别让手机这时再按广播连过来。
-        current.beacon?.stop("连接收尾")
+        current.beacon?.stop(if (abrupt) "断开重开" else "连接收尾")
+        if (abrupt) {
+            // 先拆热点（手机 WiFi 断开）、关蓝牙监听和连接，再直接关掉 TCP：会话没机会发 TEARDOWN，手机不会退出 HiCar。
+            Log.i(TAG, "[${current.id}] 断开重开：不发 TEARDOWN，先拆热点、蓝牙并直接断开连接")
+            current.executor.closeAll()
+            current.runner.abort()
+        }
         // 1. 协议层：会话按顺序收尾（TEARDOWN、关蓝牙、拆 WiFi 网络）；已经结束时立即返回，否则最多阻塞几秒。
         current.runner.close()
         // 2. 声音、解码器：执行器停了就不会再有回调；关闭超时、强行放弃时协议线程可能还在建解码器，见 [Attempt.decoderLock]。

@@ -187,6 +187,17 @@ class SocketRunner(
     fun awaitTermination(timeoutMillis: Long): Boolean = terminated.await(timeoutMillis, TimeUnit.MILLISECONDS)
 
     /**
+     * 直接断开全部监听和连接（不让会话按协议收尾、不发 TEARDOWN）：对端看到的是连接突然断了。
+     * 协议线程随即退出，之后调 [close] 只会等它结束。
+     */
+    fun abort() {
+        abandoned = true
+        val all = synchronized(lock) { resources.values.toList() }
+        for (resource in all) resource.close()
+        queue.add(Input.Stop)
+    }
+
+    /**
      * 结束并等待：先 [stop] 请会话正常收尾；[Options.stopGraceMillis] 内没结束，就从当前线程直接关掉全部 socket
      * （卡住的写随之失败），再等一次。在协议线程上（例如事件回调里）调用时只请求结束、不等待。
      */
