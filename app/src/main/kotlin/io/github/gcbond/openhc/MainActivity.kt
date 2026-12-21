@@ -400,11 +400,13 @@ private fun AppRoot(
             state.phase == Phase.PAIRING && screen == Screen.SETTINGS -> screen = Screen.HOME
         }
     }
-    // 设置可能改了：空闲时照回到前台一样看要不要自动连接；正在进行的连接（含还在等手机的）不重开，改动要重新连接才生效，提醒一下。
+    // 设置可能改了：空闲时照回到前台一样看要不要自动连接；无线连接正在用着旧设置时，立即让它按新设置重连一次
+    // （不用等下次连接，连接信息随之刷新，连上后自动回到投屏画面）；有线连接没法在车机端重来（手机要重新插线切换），
+    // 回首页提醒要重新连接。
     val closeSettings = {
         val before = settingsOnEntry
         settingsOnEntry = null
-        val reminder = if (before != null) {
+        val changed = if (before != null) {
             ReconnectReminder.changed(
                 before,
                 pendingSettingsSnapshot(context, settings),
@@ -414,12 +416,19 @@ private fun AppRoot(
         } else {
             emptyList()
         }
+        val restartWireless = changed.isNotEmpty() && ReconnectReminder.wirelessUsesOldSettings(wState.phase)
+        if (restartWireless) {
+            Log.i("OpenHC-App", "设置改了（${changed.joinToString("、") { it.name }}）：无线连接立即按新设置重连")
+            wireless.restartForSettings()
+        }
+        val reminder = if (restartWireless) emptyList() else changed
         reconnectReminder = reminder
         reminderWhileProjecting = state.phase == Phase.PROJECTING || wirelessProjecting
         wireless.onSettingsClosed()
-        // 从投屏画面进来的：改完直接回投屏画面；有要提醒的改动或连接已经结束就回首页（提醒框在首页弹）。
+        // 从投屏画面进来的：改完直接回投屏画面；无线要按新设置重连时先回首页看重连进度（连上会自动切回投屏画面），
+        // 有线有要提醒的改动或连接已经结束也回首页（提醒框在首页弹）。
         val stillProjecting = if (projectionWireless) wirelessProjecting else state.phase == Phase.PROJECTING
-        screen = if (settingsOpenedFromProjection && stillProjecting && reminder.isEmpty()) Screen.PROJECTION else Screen.HOME
+        screen = if (settingsOpenedFromProjection && !restartWireless && stillProjecting && reminder.isEmpty()) Screen.PROJECTION else Screen.HOME
         settingsOpenedFromProjection = false
     }
     // 返回键：设置页、投屏页都回首页（从投屏画面进的设置页回投屏画面）；投屏时连接保持，可以再回到投屏画面。

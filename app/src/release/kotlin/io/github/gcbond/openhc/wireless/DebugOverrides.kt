@@ -8,6 +8,7 @@ internal object DebugOverrides {
     val voiceKeys: Set<Int> = emptySet()
     const val logAllKeys: Boolean = false
     const val legacyAudioBuffer: Boolean = false
+    val dialLastPhone: Boolean = false
 
     @Suppress("UNUSED_PARAMETER")
     fun holdWifiLowLatency(context: Context, label: String): AutoCloseable? = null

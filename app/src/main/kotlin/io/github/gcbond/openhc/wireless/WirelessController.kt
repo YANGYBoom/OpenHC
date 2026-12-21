@@ -214,6 +214,12 @@ class WirelessController(
     /** 最近一次无线停下是不是用户点了停止（给「退出后恢复车机 WiFi」）。 */
     private var lastEndByUser = false
 
+    /** 设置改了、要按新设置重新开始：这次收尾完再开始的那次无线连接要拨的手机（收尾前先看好）。只在调度线程上读写。 */
+    private var restartDial: ReconnectTarget? = null
+
+    /** 当前这次连接收尾完要按新设置重新开始一次无线连接。只在调度线程上读写。 */
+    private var restartPending = false
+
     /** 广播序列号：进程起来时随机取初值，每发布一次加 1。 */
     private var beaconSequence = SecureRandom().nextInt(SEQUENCE_RANGE)
 
@@ -259,7 +265,7 @@ class WirelessController(
     private fun manualDialTarget(): ReconnectTarget? {
         val last = wirelessPrefs.lastPhone ?: return null
         val adapter = BluetoothStatus.adapter(app) ?: return null
-        if (phoneConnected(adapter, last) != true) return null
+        if (phoneConnected(adapter, last) != true && !DebugOverrides.dialLastPhone) return null
         val name = phoneName(adapter, last) ?: return null
         return ReconnectTarget(last, name)
     }
@@ -329,6 +335,35 @@ class WirelessController(
     /** 从设置页回来：设置可能改了（例如刚打开「自动连接手机」），照界面回到前台一样看要不要拨。 */
     fun onSettingsClosed() = post {
         if (attempt == null) dialFromUi("从设置页回来")
+    }
+
+    /**
+     * 从设置页回来、改动了「下次连接才生效」的设置：当前这次无线连接马上按新设置重新来一遍，不用等下次连接。
+     * 收尾完自动重新开始，和点「开始」一样：手机蓝牙还连着车机就直接拨它，同时亮二维码、发 BLE 广播，配对过的手机也能自己连上来。
+     * 画布、帧率、界面大小、清晰度、声音等都在新连接里按新设置重新协商、生效，界面上的连接信息跟着刷新。
+     */
+    fun restartForSettings() = post {
+        val current = attempt ?: return@post
+        if (current.tearingDown) return@post
+        // 收尾后手机可能已经断开了蓝牙、查不到连接状态，拨号目标先在收尾前定好：优先照点「开始」的规则（手机蓝牙连着车机），
+        // 这次本来就是车机在拨、或者知道这次连的手机地址时顺手带上它。
+        val target = manualDialTarget()
+            ?: current.dial
+            ?: current.phoneAddress?.let { address ->
+                BluetoothStatus.adapter(app)?.let { adapter -> phoneName(adapter, address)?.let { ReconnectTarget(address, it) } }
+            }
+        Log.i(
+            TAG,
+            "设置改了：第 ${current.id} 次无线连接按新设置重新开始" +
+                if (target != null) "（同时车机拨手机 ${MacText.mask(target.address)}）" else "（亮二维码、发广播等手机连上来）",
+        )
+        cancelAutoRetry()
+        restartPending = true
+        restartDial = target
+        apply(WirelessSignal.StopRequested)
+        current.stopReason = StopReason.RESTART
+        current.causes.onUserStop()
+        teardown(current)
     }
 
     /** 设置里切了「只用数据线连接」：开 → 手机还没连上的无线（等扫码、在拨）立刻停，之后不做无线；关 → 刷新空闲说明。 */
@@ -914,7 +949,7 @@ class WirelessController(
         /** 让给有线。 */
         YIELD,
 
-        /** 按新设置重开等待。 */
+        /** 按新设置重开（从设置页回来，改动了「下次连接才生效」的设置）。 */
         RESTART,
 
         /** 关掉了自动回连。 */
@@ -1248,6 +1283,16 @@ class WirelessController(
         if (current.resumeWiredAfter && !wirelessPrefs.wiredOnly && !wiredActive()) {
             Log.i(TAG, "无线连接结束，让有线回到等插线（之前为无线让出来的）")
             resumeWiredWaiting()
+        }
+        // 设置改了：收尾完马上按新设置重新开始一次（拨号目标已在 restartForSettings 里看好）。
+        if (restartPending) {
+            restartPending = false
+            val dial = restartDial
+            restartDial = null
+            Log.i(TAG, "第 ${current.id} 次无线连接收尾完毕，按新设置重新开始")
+            begin(Kind.MANUAL, dial = dial)
+            if (attempt != null) return
+            // 开始不了（比如设置里刚切成了只用数据线连接）：往下照常更新空闲状态和原因。
         }
         if (current.stopReason == StopReason.SERVICE_GONE) {
             setAutoHold(AutoHold.FOREGROUND_UNAVAILABLE)

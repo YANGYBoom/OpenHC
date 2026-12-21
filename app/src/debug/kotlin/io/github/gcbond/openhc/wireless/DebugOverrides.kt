@@ -16,6 +16,12 @@ internal object DebugOverrides {
     val forceRfcommSdp: Boolean get() = property("debug.openhc.rfcomm_sdp") == "1"
 
     /**
+     * `adb shell setprop debug.openhc.dial_last 1`：点「开始」、以及设置改完按新设置重连时，就算手机蓝牙没连着车机，
+     * 也照最近连成功过的那台手机直接拨（验证车机主动回连能不能不扫码连上）。设回 0 或清空恢复。
+     */
+    val dialLastPhone: Boolean get() = property("debug.openhc.dial_last") == "1"
+
+    /**
      * `adb shell setprop debug.openhc.voice_keys 304,312`：这些车机键码当「语音键」，连接中收到就给手机发语音助手键
      * （试方向盘语音键能不能唤起手机的语音助手）。清空关掉。
      */

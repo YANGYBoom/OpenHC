@@ -5,6 +5,8 @@ import io.github.gcbond.openhc.wireless.WirelessPhase
 
 /**
  * 「下次连接才生效」的设置：开始连接时读一次，之后这次连接一直按那一刻的值。
+ * 无线连接在离开设置页时如果这些项改了，会立即按新设置重连一次（见 WirelessController.restartForSettings），
+ * 不用等下次连接；有线连接没法在车机端重来，仍然提醒要重新连接（见 [changed]）。
  * [wirelessOnly]：只有无线连接会读。[offIsImmediate]：关掉是马上生效的（只有打开要等下次连接）。
  */
 enum class PendingSetting(val wirelessOnly: Boolean = false, val offIsImmediate: Boolean = false) {
@@ -18,6 +20,7 @@ enum class PendingSetting(val wirelessOnly: Boolean = false, val offIsImmediate:
     AUDIO_ENABLED,
     AUDIO_DELAY,
     NAVIGATION_STREAM,
+    NAVIGATION_GAIN,
     MEDIA_STREAM,
     CALL_STREAM,
     CALL_QUIETER,
@@ -30,7 +33,8 @@ enum class PendingSetting(val wirelessOnly: Boolean = false, val offIsImmediate:
 }
 
 /**
- * 离开设置页时提醒「这些改动要重新连接才生效」。只在有连接正用着旧设置时提醒：已经连上的，或者已经开始、还在等手机的
+ * 离开设置页时，这几项改了而正在进行的连接用不上：有线连接要提醒重新连接；无线连接会直接按新设置重连，不用再提醒。
+ * 只在有连接正用着旧设置时算：已经连上的，或者已经开始、还在等手机的
  * （等插线、等扫码、在拨手机——开始时就把设置读定了）。没在连接时，下一次连接自然按新设置，不提醒。
  */
 object ReconnectReminder {

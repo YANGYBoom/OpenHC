@@ -111,7 +111,7 @@
     <string name="settings_title">设置</string>
     <string name="theme_light">浅色</string>
     <string name="theme_dark">深色</string>
-    <string name="settings_apply_hint">大部分改动下次连接时生效</string>
+    <string name="settings_apply_hint">改动返回后立即生效，连接中会自动重连</string>
     <string name="reconnect_reminder_title">需要重新连接</string>
     <string name="reconnect_reminder_projecting">「%1$s」已保存，正在投屏的这次不会变。断开后重新连接，就会用上新设置。</string>
     <string name="reconnect_reminder_waiting">「%1$s」已保存，这次等待用的还是旧设置。点「停止」，再重新开始连接，就会用上新设置。</string>
@@ -122,10 +122,10 @@
     <string name="settings_fps_hint">帧率比车机屏幕的刷新率高时，画面会隔几秒跳一下，一般选「自动」。</string>
     <string name="settings_resolution">分辨率</string>
     <string name="settings_resolution_default">标准 %1$d×%2$d</string>
-    <string name="settings_resolution_hint">投屏画面的分辨率。「标准」和车机屏幕一样，最清楚；调低后手机编码、车机解码都更轻松，配置低、画面卡的车机可能更流畅，但画面会被放大、变糊。字和图标的大小不变。下次连接生效。</string>
+    <string name="settings_resolution_hint">投屏画面的分辨率。「标准」和车机屏幕一样，最清楚；调低后手机编码、车机解码都更轻松，配置低、画面卡的车机可能更流畅，但画面会被放大、变糊。字和图标的大小不变。返回后生效。</string>
     <string name="settings_ui_scale">界面大小</string>
     <string name="settings_ui_scale_default">标准</string>
-    <string name="settings_ui_scale_hint">只改投屏画面里手机界面的大小，清晰度、流畅度不变。75% 和 65% 还没在车上试过，排版乱了就调回来。下次连接生效。</string>
+    <string name="settings_ui_scale_hint">只改投屏画面里手机界面的大小，清晰度、流畅度不变。75% 和 65% 还没在车上试过，排版乱了就调回来。返回后生效。</string>
     <string name="settings_bt">车机蓝牙地址</string>
     <string name="settings_bt_current_property">当前使用：%1$s（读自车机系统）</string>
     <string name="settings_bt_current_manual">当前使用：%1$s（手动填写）</string>
