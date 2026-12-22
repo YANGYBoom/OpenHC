@@ -122,8 +122,7 @@
     <string name="settings_fps_hint">帧率比车机屏幕的刷新率高时，画面会隔几秒跳一下，一般选「自动」。</string>
     <string name="settings_resolution">分辨率</string>
     <string name="settings_resolution_default">标准 %1$d×%2$d</string>
-    <string name="settings_resolution_recommended">推荐 %1$d×%2$d</string>
-    <string name="settings_resolution_hint">投屏画面的分辨率。「标准」和车机屏幕一样，最清楚，但分辨率越高手机编码越吃力——如 2800×1980 全分辨率在 60 帧下手机只能送出约 46 帧，调到 75%（标注「推荐」的那档）能到 58 帧左右。2K 以上大屏默认就是推荐档；觉得画面卡可以再降到 50%。调低后画面会被放大、略糊，字和图标的大小不变。返回后生效。</string>
+    <string name="settings_resolution_hint">投屏画面的分辨率。「标准」和车机屏幕一样，最清楚；调低后手机编码、车机解码都更轻松，画面卡顿时更流畅，但画面会被放大、变糊（2.5K 等高分屏上字会发虚）。2K 以上大屏如果 60 帧下觉得卡，可降到 75% 试试，但会牺牲清晰度；想要最清楚就留在「标准」。字和图标的大小不变。返回后生效。</string>
     <string name="settings_ui_scale">界面大小</string>
     <string name="settings_ui_scale_default">标准</string>
     <string name="settings_ui_scale_hint">只改投屏画面里手机界面的大小，清晰度、流畅度不变。75% 和 65% 还没在车上试过，排版乱了就调回来。返回后生效。</string>

@@ -36,10 +36,6 @@ class DisplayPlanTest {
         val declared = DisplayPlan.resolve(odd, ResolutionChoice.Auto, 0, resolutionPercent = 75)
         assertEquals(1440 to 742, declared.width to declared.height)
         assertEquals(DisplayPlan.DEFAULT_RESOLUTION, DisplayPlan.RESOLUTION_CHOICES.first())
-        // 没设置过分辨率时按屏幕选默认档：普通车机屏 100%，2K 以上大屏 75%。
-        assertEquals(100, DisplayPlan.defaultResolutionPercent(1920, 1080))
-        assertEquals(75, DisplayPlan.defaultResolutionPercent(2800, 1980))
-        assertEquals(75, DisplayPlan.defaultResolutionPercent(2560, 1440))
         assertFailsWith<IllegalArgumentException> { DisplayPlan.resolve(screen, ResolutionChoice.Auto, 0, resolutionPercent = 0) }
         assertFailsWith<IllegalArgumentException> { DisplayPlan.resolve(screen, ResolutionChoice.Auto, 0, resolutionPercent = 101) }
     }

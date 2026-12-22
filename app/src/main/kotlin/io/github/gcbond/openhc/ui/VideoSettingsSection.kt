@@ -56,17 +56,12 @@ internal fun FpsSetting(settings: AppSettings, screen: ScreenSpec) {
 internal fun ResolutionSetting(settings: AppSettings, screen: ScreenSpec) {
     var percent by remember { mutableIntStateOf(settings.resolutionPercent) }
     val values = DisplayPlan.RESOLUTION_CHOICES
-    val recommended = DisplayPlan.defaultResolutionPercent(screen.width, screen.height)
     ChoiceRow(
         title = stringResource(R.string.settings_resolution),
         summary = stringResource(R.string.settings_resolution_summary),
         options = values.map {
             val (w, h) = DisplayPlan.canvasFor(screen, it)
-            when {
-                it == DisplayPlan.DEFAULT_RESOLUTION -> stringResource(R.string.settings_resolution_default, w, h)
-                it == recommended -> stringResource(R.string.settings_resolution_recommended, w, h)
-                else -> "${w}×$h"
-            }
+            if (it == DisplayPlan.DEFAULT_RESOLUTION) stringResource(R.string.settings_resolution_default, w, h) else "${w}×$h"
         },
         selected = values.indexOf(percent),
         description = stringResource(R.string.settings_resolution_hint),
