@@ -49,17 +49,17 @@ object BootStartPolicy {
      * 开机打开界面以后，要不要像点了「开始」一样进入等插线。
      *
      * [preferred] 是设置里选的「连接方式」：选「有线」时总进入等插线；选「无线」且允许无线自动连接时不进入
-     * （不为了等插线浪费时间，开机后直接让「自动连接手机」去连无线）；选「自动」时按原来规则：
+     * （不为了等插线浪费时间，开机后直接让「自动连接手机」去连无线）；选「自动」时：
      * - 车机上已经插着手机：进入等插线（插着的手机不会再有一次「设备接入」把有线带起来）；
      * - 不做无线（[wirelessWanted] 为假）：进入等插线；
-     * - 开着「插线时不再弹窗」：不进入，插线时系统会拉起本应用，照样开始有线；
-     * - 没开：插线不会自己开始有线，进入等插线。
+     * - 要做无线：不进入等插线，界面留在前台直接待机等手机（和原车车机一样）。界面开着时插上数据线，
+     *   MainActivity 的 USB 接入广播照样会把有线带起来；无线在等手机时会自动让给有线（所以不依赖「插线时不再弹窗」）。
      */
     fun waitForCable(phonePlugged: Boolean, usbAutoConnect: Boolean, wirelessWanted: Boolean, preferred: Int): Boolean =
         when (preferred) {
             PREFERRED_WIRED -> true
             PREFERRED_WIRELESS -> !wirelessWanted
-            else -> phonePlugged || !wirelessWanted || !usbAutoConnect
+            else -> phonePlugged || !wirelessWanted
         }
 
     /** 连接方式选项，与 [io.github.gcbond.openhc.settings.WirelessPreferences] 中同名值一致（不依赖安卓类）。 */

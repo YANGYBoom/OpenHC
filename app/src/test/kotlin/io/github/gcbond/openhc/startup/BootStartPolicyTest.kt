@@ -60,8 +60,9 @@ class BootStartPolicyTest {
         assertTrue(wait(plugged = true, usbAuto = true, wireless = true), "插着手机：等插线")
         assertTrue(wait(plugged = false, usbAuto = true, wireless = false), "不做无线：等插线")
         assertFalse(wait(plugged = false, usbAuto = true, wireless = true), "插线时系统会拉起本应用：不用等")
-        // 没开「插线时不再弹窗」就等插线；手机蓝牙连上时无线会请有线让出，所以和无线不冲突。
-        assertTrue(wait(plugged = false, usbAuto = false, wireless = true))
+        // 开着自动连接手机：开机不进等插线，直接留在前台待机等手机；界面开着时插线照样把有线带起来。
+        assertFalse(wait(plugged = false, usbAuto = false, wireless = true), "要无线：直接待机等手机")
+        assertTrue(wait(plugged = true, usbAuto = false, wireless = true), "已经插着手机：等插线")
     }
 
     @Test

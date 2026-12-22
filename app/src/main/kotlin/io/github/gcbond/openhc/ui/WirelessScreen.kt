@@ -48,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -312,7 +313,8 @@ private fun StandbyClock(compact: Boolean) {
 @Composable
 private fun PulsingWifiTile(compact: Boolean) {
     val transition = rememberInfiniteTransition(label = "standby")
-    val pulse by transition.animateFloat(
+    // 在绘制阶段读动画值（graphicsLayer 的 lambda），不触发重组和重新布局，待机页一直开着也不占 CPU 布局。
+    val pulse = transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart),
@@ -320,11 +322,18 @@ private fun PulsingWifiTile(compact: Boolean) {
     )
     val base = if (compact) 68.dp else 92.dp
     val spread = 44.dp
-    Box(Modifier.size(base + spread), contentAlignment = Alignment.Center) {
+    val ring = base + spread
+    Box(Modifier.size(ring), contentAlignment = Alignment.Center) {
         Box(
             Modifier
-                .size(base + spread * pulse)
-                .alpha((1f - pulse) * 0.55f)
+                .size(ring)
+                .graphicsLayer {
+                    val p = pulse.value
+                    val fraction = base.value / ring.value + (1f - base.value / ring.value) * p
+                    scaleX = fraction
+                    scaleY = fraction
+                    alpha = (1f - p) * 0.55f
+                }
                 .border(2.dp, Palette.Accent, CircleShape),
         )
         Box(
