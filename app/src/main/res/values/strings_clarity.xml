@@ -5,5 +5,5 @@
     <string name="settings_clarity_standard">标准（默认）：手机按自己的默认码率</string>
     <string name="settings_clarity_high">高：%1$d Mbps</string>
     <string name="settings_clarity_highest">最高：%1$d Mbps</string>
-    <string name="settings_clarity_hint">越高越清楚，但手机更耗电、更容易发烫（烫了手机会自己降帧）；无线连接时也更容易卡，卡了就调回「标准」。返回后生效。</string>
+    <string name="settings_clarity_hint">越高越清楚，但手机更耗电、更容易发烫（烫了手机会自己降帧）；无线连接时也更容易卡，卡了就调回「标准」。2560×1440 这类 2.5K 中控屏默认用「高」（12 Mbps），画面更清晰。返回后生效。</string>
 </resources>

@@ -151,6 +151,16 @@ object DisplayPlan {
 
     const val DEFAULT_RESOLUTION = 100
 
+    /**
+     * 是不是 14.6 英寸 2.5K 那类中控屏（如零跑 C10 的 2560×1440）：长边 2500 以上、短边 1400 以上，
+     * 但总像素小于 450 万（把 2800×1980 这类更大的平板屏排除）。这块屏默认「标准」分辨率 +「高」清晰度（12 Mbps）。
+     */
+    fun isCar2kScreen(width: Int, height: Int): Boolean {
+        val long = max(width, height)
+        val short = minOf(width, height)
+        return long >= 2500 && short >= 1400 && width.toLong() * height < 4_500_000
+    }
+
 
     private const val BASE_DPI = 160.0
     private const val MIN_DPI = 60

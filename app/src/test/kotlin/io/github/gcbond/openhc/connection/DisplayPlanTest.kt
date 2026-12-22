@@ -36,6 +36,11 @@ class DisplayPlanTest {
         val declared = DisplayPlan.resolve(odd, ResolutionChoice.Auto, 0, resolutionPercent = 75)
         assertEquals(1440 to 742, declared.width to declared.height)
         assertEquals(DisplayPlan.DEFAULT_RESOLUTION, DisplayPlan.RESOLUTION_CHOICES.first())
+        // 2.5K 中控屏（如零跑 C10 的 2560×1440）才命中，1080p 和平板 2800×1980 不命中。
+        kotlin.test.assertTrue(DisplayPlan.isCar2kScreen(2560, 1440))
+        kotlin.test.assertTrue(DisplayPlan.isCar2kScreen(1440, 2560))
+        kotlin.test.assertFalse(DisplayPlan.isCar2kScreen(1920, 1080))
+        kotlin.test.assertFalse(DisplayPlan.isCar2kScreen(2800, 1980))
         assertFailsWith<IllegalArgumentException> { DisplayPlan.resolve(screen, ResolutionChoice.Auto, 0, resolutionPercent = 0) }
         assertFailsWith<IllegalArgumentException> { DisplayPlan.resolve(screen, ResolutionChoice.Auto, 0, resolutionPercent = 101) }
     }
