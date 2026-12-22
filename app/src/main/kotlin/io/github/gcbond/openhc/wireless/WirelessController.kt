@@ -54,6 +54,7 @@ import io.github.gcbond.openhc.settings.AppSettings
 import io.github.gcbond.openhc.settings.AudioPreferences
 import io.github.gcbond.openhc.settings.ClarityPreferences
 import io.github.gcbond.openhc.settings.MediaKeyPreferences
+import io.github.gcbond.openhc.settings.VideoPreferences
 import io.github.gcbond.openhc.settings.WirelessNetworkPreferences
 import io.github.gcbond.openhc.settings.WirelessPreferences
 import io.github.gcbond.openhc.startup.BootStart
@@ -1039,6 +1040,12 @@ class WirelessController(
         val sink = ForwardingSink()
         val startedAt = SystemClock.elapsedRealtime()
 
+        /** 解码器选项（上屏节拍开关等），开始这次无线连接时读一次设置（[ConnectionController] 有线那边同样）。 */
+        val videoOptions: VideoDecoder.Options =
+            VideoPreferences(app).decoderOptions().let { opts ->
+                DebugOverrides.framePacingOverride?.let { VideoDecoder.Options(framePacing = it) } ?: opts
+            }
+
         /** 仅调试构建的试验：这次连接期间拿着的 WiFi 低延迟锁（[DebugOverrides.holdWifiLowLatency]），收尾时放掉。 */
         var wifiLock: AutoCloseable? = null
 
@@ -1235,7 +1242,7 @@ class WirelessController(
     private fun prepareDecoder(current: Attempt, video: VideoParameters) {
         val decoder = synchronized(current.decoderLock) {
             if (current.tearingDown) return
-            current.videoDecoder ?: VideoDecoder(DecoderListener(current.id)).also {
+            current.videoDecoder ?: VideoDecoder(DecoderListener(current.id), current.videoOptions).also {
                 current.videoDecoder = it
                 current.sink.target = it
                 mutableDecoder.value = it

@@ -62,6 +62,17 @@ internal object DebugOverrides {
         }
     }
 
+    /**
+     * `adb shell setprop debug.openhc.frame_pacing 0|1`：无线连接的上屏节拍开关，覆盖画面设置里的值（不设按设置）。
+     * 下次连接生效（改完在设置里改任意一项并按返回，会自动断开重连）。
+     */
+    val framePacingOverride: Boolean?
+        get() = when (property("debug.openhc.frame_pacing")) {
+            "1" -> true
+            "0" -> false
+            else -> null
+        }
+
     /** 调试构建里主界面收到的每个按键都记进日志，看方向盘各键的键码。 */
     const val logAllKeys: Boolean = true
 

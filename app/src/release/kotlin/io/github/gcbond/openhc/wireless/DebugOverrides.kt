@@ -9,6 +9,7 @@ internal object DebugOverrides {
     const val logAllKeys: Boolean = false
     const val legacyAudioBuffer: Boolean = false
     val dialLastPhone: Boolean = false
+    val framePacingOverride: Boolean? = null
 
     @Suppress("UNUSED_PARAMETER")
     fun holdWifiLowLatency(context: Context, label: String): AutoCloseable? = null
