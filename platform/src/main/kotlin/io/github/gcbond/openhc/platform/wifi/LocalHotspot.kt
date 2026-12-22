@@ -2,6 +2,7 @@ package io.github.gcbond.openhc.platform.wifi
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.net.wifi.SoftApConfiguration
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
@@ -78,6 +79,18 @@ class LocalHotspotOwner private constructor(context: Context) {
     private val wifi: WifiManager? = (context.applicationContext ?: context).getSystemService(Context.WIFI_SERVICE) as? WifiManager
     private val thread = HandlerThread("OpenHC-Hotspot").also { it.start() }
     private val handler = Handler(thread.looper)
+
+    /** 系统支持按配置申请本地热点（安卓 16 起）时，先试 5GHz；失败自动改回默认频段。只在热点线程上访问。 */
+    private var attempted5G = false
+
+    /** 这次申请等系统回话用的回调；始终在热点线程上。 */
+    private val systemCallback = object : WifiManager.LocalOnlyHotspotCallback() {
+        override fun onStarted(reservation: WifiManager.LocalOnlyHotspotReservation?) = onSystemStarted(reservation)
+
+        override fun onStopped() = onSystemStopped()
+
+        override fun onFailed(reason: Int) = onSystemFailed(reason)
+    }
 
     /** 看申请热点的系统调用有没有卡住：卡住时工作线程动不了，只能在另一条线程上看。 */
     private val watchThread = HandlerThread("OpenHC-HotspotWatch").also { it.start() }
@@ -344,19 +357,17 @@ class LocalHotspotOwner private constructor(context: Context) {
             }
         }
         watchHandler.postDelayed(watchdog, CALL_WATCH_FIRST_MS)
+        attempted5G = false
         try {
-            // 系统的回话都在工作线程上（给了它这个 Handler）。
-            manager.startLocalOnlyHotspot(
-                object : WifiManager.LocalOnlyHotspotCallback() {
-                    override fun onStarted(reservation: WifiManager.LocalOnlyHotspotReservation?) = onSystemStarted(reservation)
-
-                    override fun onStopped() = onSystemStopped()
-
-                    override fun onFailed(reason: Int) = onSystemFailed(reason)
-                },
-                handler,
-            )
-            note("系统收下了申请（调用用时 ${now() - calledAt} 毫秒），等系统回话")
+            // 安卓 16 起可以带配置申请本地热点：先试 5GHz（2.4GHz 干扰大、带宽窄），不行再用系统默认频段。
+            if (Build.VERSION.SDK_INT >= 36) {
+                attempted5G = startOn5Ghz(manager, calledAt)
+            }
+            if (!attempted5G) {
+                // 系统的回话都在工作线程上（给了它这个 Handler）。
+                manager.startLocalOnlyHotspot(systemCallback, handler)
+                note("系统收下了申请（调用用时 ${now() - calledAt} 毫秒），等系统回话")
+            }
         } catch (e: SecurityException) {
             rejected("系统不让开热点（${e.message}）：安卓 8～12 要精确位置权限、系统定位开关要打开，安卓 13 起要「附近的 WiFi 设备」权限")
         } catch (e: IllegalStateException) {
@@ -368,6 +379,21 @@ class LocalHotspotOwner private constructor(context: Context) {
             returned.set(true)
             watchHandler.removeCallbacks(watchdog)
         }
+    }
+
+    /** 按 5GHz 频段申请本地热点（安卓 16 起系统开放了带配置的申请）；系统不认或出错返回 false，调用方改回默认申请。只在热点线程上调用。 */
+    private fun startOn5Ghz(manager: WifiManager, calledAt: Long): Boolean = try {
+        val channels = android.util.SparseIntArray().apply { put(SoftApConfiguration.BAND_5GHZ, 0) }
+        val config = SoftApConfiguration.Builder().setChannels(channels).build()
+        manager.startLocalOnlyHotspotWithConfiguration(config, java.util.concurrent.Executor { handler.post(it) }, systemCallback)
+        note("系统收下了申请（5GHz 优先，调用用时 ${now() - calledAt} 毫秒），等系统回话")
+        true
+    } catch (e: SecurityException) {
+        note("申请 5GHz 本地热点没被允许（${e.message}），改用系统默认频段")
+        false
+    } catch (e: RuntimeException) {
+        note("申请 5GHz 本地热点出错（${e.javaClass.simpleName}：${e.message}），改用系统默认频段")
+        false
     }
 
     /** 线程现在的调用栈（只取最上面几层），诊断用。 */
@@ -412,6 +438,16 @@ class LocalHotspotOwner private constructor(context: Context) {
     }
 
     private fun onSystemFailed(reason: Int) {
+        if (attempted5G) {
+            attempted5G = false
+            note("系统回话：5GHz 没开成（${reasonText(reason)}），改用系统默认频段再申请")
+            try {
+                wifi?.startLocalOnlyHotspot(systemCallback, handler)
+                return
+            } catch (e: RuntimeException) {
+                note("改回默认频段再申请也失败（${e.javaClass.simpleName}：${e.message}）")
+            }
+        }
         lastFailure = reasonText(reason)
         note("系统回话：没开成（$lastFailure）")
         drive { machine.onFailed(now()) }

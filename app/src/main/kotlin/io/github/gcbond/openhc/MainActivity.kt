@@ -181,6 +181,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        preferSixtyHz()
         settings = AppSettings(this)
         Palette.dark = settings.darkTheme
         val identity = IdentityLoader.load(this)
@@ -202,6 +203,34 @@ class MainActivity : ComponentActivity() {
         // 窗口大小变了（车机切分屏、转屏、系统栏增减）就重新记一次；投屏页自己的布局由投屏视图实测。
         window.decorView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> recordWindowArea() }
         if (savedInstanceState == null) handleLaunch(intent)
+    }
+
+    /**
+     * 把窗口固定到屏幕的 60Hz 显示模式（安卓 6.0 起）。
+     * 这块平板平时 60Hz，手指一路拖动时系统会临时升到 120Hz；投屏是 60 帧的流，刷新率升到 120Hz 后
+     * 每帧要刚好落在隔一次的刷新上，到达稍晚一点就多空一拍（间隔从 16.7ms 变成 33.3ms），反而更跳。
+     * 系统不认这个偏好时会照常升频，不影响别的功能。
+     */
+    private fun preferSixtyHz() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        try {
+            val display = windowManager.defaultDisplay ?: return
+            val base = display.mode ?: return
+            var target: android.view.Display.Mode? = null
+            var best = 5f
+            for (mode in display.supportedModes ?: return) {
+                if (mode == null || mode.physicalWidth != base.physicalWidth || mode.physicalHeight != base.physicalHeight) continue
+                val diff = kotlin.math.abs(mode.refreshRate - 60f)
+                if (diff < best) {
+                    best = diff
+                    target = mode
+                }
+            }
+            if (target == null) return
+            window.attributes = window.attributes.apply { preferredDisplayModeId = target.modeId }
+        } catch (e: RuntimeException) {
+            // 个别系统不支持按应用固定显示模式，忽略。
+        }
     }
 
     override fun onStart() {
