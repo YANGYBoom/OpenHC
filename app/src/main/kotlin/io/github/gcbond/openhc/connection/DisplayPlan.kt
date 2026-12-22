@@ -151,6 +151,16 @@ object DisplayPlan {
 
     const val DEFAULT_RESOLUTION = 100
 
+    /** 屏幕像素总数达到这个数（2K 以上，如 2800×1980）算高分辨率大屏，默认分辨率降到 75%。 */
+    const val LARGE_SCREEN_PIXELS: Long = 3_200_000
+
+    /**
+     * 没设置过「分辨率」时按屏幕选的默认档：大屏默认 75%，其余 100%。
+     * 实测 2800×1980@60 时手机侧编码跟不上（只送出约 46 帧），降到 75%（2100×1484）能稳定在 57～60 帧。
+     */
+    fun defaultResolutionPercent(width: Int, height: Int): Int =
+        if (width.toLong() * height >= LARGE_SCREEN_PIXELS) 75 else DEFAULT_RESOLUTION
+
     private const val BASE_DPI = 160.0
     private const val MIN_DPI = 60
 

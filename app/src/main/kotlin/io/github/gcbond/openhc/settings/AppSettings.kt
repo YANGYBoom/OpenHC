@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.content.edit
 import io.github.gcbond.openhc.connection.BluetoothAddressPolicy
 import io.github.gcbond.openhc.connection.BluetoothSource
+import io.github.gcbond.openhc.connection.DeviceInfo
 import io.github.gcbond.openhc.connection.DisplayPlan
 import java.security.SecureRandom
 
@@ -11,7 +12,8 @@ import java.security.SecureRandom
  * 应用设置（SharedPreferences）。连接相关的几项在下一次连接开始时读。任意线程可读写。
  */
 class AppSettings(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     /** 声明给手机的帧率；0 表示按屏幕刷新率。 */
     var fps: Int
@@ -25,10 +27,16 @@ class AppSettings(context: Context) {
         set(value) = prefs.edit { putInt(KEY_UI_SCALE, value) }
 
     /** 用户手填的车机蓝牙地址（原样保存，用的时候再校验）；没填为 null。 */
-    /** 「分辨率」：屏幕实际尺寸的百分比（见 [DisplayPlan.RESOLUTION_CHOICES]），默认 100。下次连接生效。 */
+    /**
+     * 「分辨率」：屏幕实际尺寸的百分比（见 [DisplayPlan.RESOLUTION_CHOICES]）。没设置过时按屏幕选
+     * （[DisplayPlan.defaultResolutionPercent]：2K 以上大屏默认 75%，其余 100%）。下次连接生效。
+     */
     var resolutionPercent: Int
-        get() = prefs.getInt(KEY_RESOLUTION, DisplayPlan.DEFAULT_RESOLUTION).takeIf { it in DisplayPlan.RESOLUTION_CHOICES }
-            ?: DisplayPlan.DEFAULT_RESOLUTION
+        get() {
+            val screen = DeviceInfo.screen(appContext)
+            val fallback = DisplayPlan.defaultResolutionPercent(screen.width, screen.height)
+            return prefs.getInt(KEY_RESOLUTION, fallback).takeIf { it in DisplayPlan.RESOLUTION_CHOICES } ?: fallback
+        }
         set(value) = prefs.edit { putInt(KEY_RESOLUTION, value) }
 
     /**
