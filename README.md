@@ -139,7 +139,7 @@
 ./gradlew check assembleDebug
 ```
 
-安装包在 `app/build/outputs/apk/debug/`。代码结构见 [架构说明](docs/ARCHITECTURE.md)。
+安装包在 `app/build/outputs/apk/debug/`。代码结构见 [架构说明](docs/架构说明.md)。
 
 要连得上手机，还需要一份连接参数文件 `openhc-identity.json`（不随源码发布，格式见 [示例](docs/identity.example.json)）：
 把它单独放进一个目录，在 `local.properties` 里写 `openhc.identity.dir=<目录>`（或设环境变量 `OPENHC_IDENTITY_DIR`），构建时会读取它。
@@ -167,7 +167,7 @@
 - **[LinkeZhang/OpenHC](https://github.com/LinkeZhang/OpenHC)**（作者 [LinkeZhang](https://github.com/LinkeZhang)）：OpenHC 的分支，
   让鸿蒙 4.2 手机和安卓 8.0 以下的车机也能用 OpenHC。OpenHC 0.2.5、0.2.6 对鸿蒙 4.x 手机的兼容参考了它的发现。感谢！
 - **OpenHarmony security_device_auth**：配对认证部分的代码移植自它（Apache-2.0）。
-  用到的其他第三方组件和许可见 [第三方声明](docs/THIRD_PARTY_NOTICES.md)。
+  用到的其他第三方组件和许可见 [第三方声明](docs/第三方声明.md)。
 
 ## 声明
 

@@ -3,7 +3,7 @@
 把 nearby、auth、dmsdp、hisight 四层串成一次完整的投屏连接：有线用 `ReceiverSession`，无线用 `WirelessReceiverSession`
 （见下文「无线连接」）。纯 Kotlin/JVM，不引用安卓类；
 是唯一同时依赖这四层的 core 模块。交接顺序、动作与事件的完整说明见
-[docs/ARCHITECTURE.md「会话编排」](../../docs/ARCHITECTURE.md#会话编排)。
+[docs/架构说明.md「会话编排」](../../docs/架构说明.md#会话编排)。
 
 | 类型 | 作用 |
 |---|---|

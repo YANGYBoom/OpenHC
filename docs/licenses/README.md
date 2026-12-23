@@ -33,5 +33,5 @@ Gradle 与 Android Gradle 插件、Animal Sniffer、安卓 API 签名，以及�
 ## 新增依赖时
 
 1. 把许可证原文放进本目录（文件名用组件或许可证名）。
-2. 在 [../THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) 的表格里登记组件、作者和许可。
+2. 在 [../第三方声明.md](../第三方声明.md) 的表格里登记组件、作者和许可。
 3. 如果许可证要求附带 `NOTICE`，把 `NOTICE` 也放进本目录。

@@ -21,7 +21,7 @@ import io.github.gcbond.openhc.core.nearby.NearbySession
  * 一次有线投屏连接的会话编排：持有 nearby、auth、dmsdp、hisight 四层的会话对象，负责层与层之间的交接。
  * 本身不做 I/O，用法见 [SessionLogic]；[SocketRunner] 是配套的阻塞 I/O 执行器。
  *
- * 交接顺序（谁连谁、什么时候开监听、什么时候回端口）见 docs/ARCHITECTURE.md「会话编排」，概括：
+ * 交接顺序（谁连谁、什么时候开监听、什么时候回端口）见 docs/架构说明.md「会话编排」，概括：
  * 1. 在控制端口开监听 → [SessionEvent.ControlListening]（之后才能发 carInfo）。
  * 2. 手机连上控制通道 → nearby 发 connectId、握手。
  * 3. 手机请求业务 19 → 在本机地址开认证监听，开好后把端口回给手机；手机连上后交给 auth。
