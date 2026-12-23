@@ -11,7 +11,7 @@
 
     <!-- 设置 → 诊断：连接后自动导出 -->
     <string name="settings_diag_auto">连接后自动导出</string>
-    <string name="settings_diag_auto_hint">每次连上 HiCar、画面出来后等 45 秒，自动把这次连接的诊断日志存成文件（和上面「导出」的一样），再弹一条通知。点通知会打开分享面板，选邮件就能发出去；下面填了邮箱会自动带上收件人。一次连接只导出一次，中途断开就不导。安卓 13 起要允许 OpenHC 发通知，否则只有文件、没有通知。</string>
+    <string name="settings_diag_auto_hint">每次连上 HiCar、画面出来后等 45 秒，自动把这次连接的诊断日志存成文件（和上面「导出」的一样），再弹一条通知。点通知会打开分享面板，选邮件就能发出去；下面填了邮箱会自动带上收件人。一次连接只导出一次，中途断开就不导；打开开关时已经连着的这次不补导，下一次连接开始生效。安卓 13 起要允许 OpenHC 发通知，否则只有文件、没有通知。</string>
     <string name="settings_diag_email">收件邮箱（可选）</string>
     <string name="settings_diag_email_hint">分享邮件时自动填进收件人。只存在本机，不会上传；留空就每次自己选。</string>
 
