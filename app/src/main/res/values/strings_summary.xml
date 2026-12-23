@@ -33,4 +33,5 @@
     <string name="settings_audio_call_quieter_summary">对方声音太大、发炸时调小</string>
 
     <string name="settings_diag_export_summary">遇到问题时导出，反馈时附上</string>
+    <string name="settings_diag_auto_summary">出画面 45 秒后自动存一份，通知里一键发邮件</string>
 </resources>

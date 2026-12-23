@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    导出的诊断日志（老系统存在 Android/data/<包名>/files/OpenHC 下）分享给其它应用时用：
+    只开放这一个子目录，不让别的应用借 FileProvider 读到本应用的文件。
+-->
+<paths>
+    <external-files-path name="openhc_diagnostics" path="OpenHC/" />
+</paths>

@@ -4,9 +4,11 @@ import android.annotation.TargetApi
 import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.core.content.FileProvider
 import io.github.gcbond.openhc.BuildConfig
 import io.github.gcbond.openhc.IdentityLoader
 import io.github.gcbond.openhc.connection.DeviceInfo
@@ -31,12 +33,15 @@ import java.util.Locale
  * 存到哪：安卓 10 起经系统的媒体库存进公共的「下载/OpenHC」（不要权限，文件管理里能看到）；
  * 更早的系统写公共下载目录要存储权限，所以存进本应用的外部目录（`Android/data/…/files/OpenHC`），那些系统的文件管理一般也看得到。
  *
+ * [Result.Saved.shareUri] 用来分享给邮件、网盘等应用：安卓 10 起直接是媒体库的 content URI；
+ * 更早的系统经 [FileProvider] 转成 content URI（配置见 `res/xml/file_paths.xml`）。
+ *
  * 阻塞：要读写几 MB 文件，别在界面线程上调。
  */
 internal object DiagnosticsExport {
     sealed class Result {
-        /** 存好了；[location] 是给车主看的位置。 */
-        class Saved(val location: String) : Result()
+        /** 存好了；[location] 是给车主看的位置，[shareUri] 能直接给分享 Intent 用（拿不到时为 null）。 */
+        class Saved(val location: String, val shareUri: Uri? = null) : Result()
 
         class Failed(val reason: String) : Result()
     }
@@ -76,7 +81,7 @@ internal object DiagnosticsExport {
             resolver.delete(uri, null, null)
             throw e
         }
-        return Result.Saved("下载/${DiagnosticsReport.FOLDER}/$name")
+        return Result.Saved("下载/${DiagnosticsReport.FOLDER}/$name", uri)
     }
 
     private fun saveToAppFolder(app: Context, name: String, now: Date): Result {
@@ -85,7 +90,16 @@ internal object DiagnosticsExport {
         if (!dir.isDirectory && !dir.mkdirs()) return Result.Failed("建不了文件夹 ${dir.absolutePath}")
         val file = File(dir, name)
         FileOutputStream(file).use { writeReport(app, it, now) }
-        return Result.Saved(file.absolutePath)
+        return Result.Saved(file.absolutePath, shareUriOf(app, file))
+    }
+
+    /** 老系统存的是普通文件：经 [FileProvider] 转成能分享的 content URI，失败时返回 null（照样能手动拷文件）。 */
+    private fun shareUriOf(app: Context, file: File): Uri? = try {
+        FileProvider.getUriForFile(app, "${BuildConfig.APPLICATION_ID}.files", file)
+    } catch (e: IllegalArgumentException) {
+        null
+    } catch (e: RuntimeException) {
+        null
     }
 
     private fun writeReport(app: Context, out: OutputStream, now: Date) {

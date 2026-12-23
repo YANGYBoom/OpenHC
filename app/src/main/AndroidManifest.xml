@@ -160,5 +160,18 @@
                 <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
             </intent-filter>
         </receiver>
+    <!--
+            导出的诊断日志分享给邮件、网盘等应用时，把 Android/data 下的文件转成 content URI（安卓 10 以前导出存在那里）。
+            只开放 OpenHC 这一个子目录，见 res/xml/file_paths.xml。
+        -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 </manifest>
