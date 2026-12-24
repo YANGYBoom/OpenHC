@@ -3,7 +3,7 @@
     <!-- 设置 → 诊断 -->
     <string name="settings_group_diagnostics">诊断</string>
     <string name="settings_diag_export">导出诊断日志</string>
-    <string name="settings_diag_export_hint">把 OpenHC 最近的运行记录存成一个文件（安卓 10 起在「下载/OpenHC」文件夹），反馈问题时附上。不含密码和密钥，手机、车机的地址只留首尾几位。</string>
+    <string name="settings_diag_export_hint">把光束最近的运行记录存成一个文件（安卓 10 起在「下载/光束」文件夹），反馈问题时附上。不含密码和密钥，手机、车机的地址只留首尾几位。</string>
     <string name="settings_diag_export_button">导出</string>
     <string name="settings_diag_exporting">正在导出…</string>
     <string name="settings_diag_saved">已保存：%1$s。报告问题时把这个文件附上（可以用车机的文件管理拷到 U 盘再上传）。</string>
@@ -11,7 +11,7 @@
 
     <!-- 设置 → 诊断：连接后自动导出 -->
     <string name="settings_diag_auto">连接后自动导出</string>
-    <string name="settings_diag_auto_hint">每次连上 HiCar、画面出来后等 45 秒，自动把这次连接的诊断日志存成文件（和上面「导出」的一样），再弹一条通知。点通知会打开分享面板，选邮件就能发出去；下面填了邮箱会自动带上收件人。一次连接只导出一次，中途断开就不导；打开开关时已经连着的这次不补导，下一次连接开始生效。安卓 13 起要允许 OpenHC 发通知，否则只有文件、没有通知。</string>
+    <string name="settings_diag_auto_hint">每次连上 HiCar、画面出来后等 45 秒，自动把这次连接的诊断日志存成文件（和上面「导出」的一样），再弹一条通知。点通知会打开分享面板，选邮件就能发出去；下面填了邮箱会自动带上收件人。一次连接只导出一次，中途断开就不导；打开开关时已经连着的这次不补导，下一次连接开始生效。安卓 13 起要允许光束发通知，否则只有文件、没有通知。</string>
     <string name="settings_diag_email">收件邮箱（可选）</string>
     <string name="settings_diag_email_hint">分享邮件时自动填进收件人。只存在本机，不会上传；留空就每次自己选。</string>
 
@@ -22,6 +22,6 @@
     <string name="diag_auto_text">点这里把这次的日志发到邮箱</string>
     <string name="diag_auto_saved_only">已保存到 %1$s，可以从文件管理里取</string>
     <string name="diag_auto_failed">没导出来：%1$s</string>
-    <string name="diag_auto_subject">OpenHC 诊断日志</string>
+    <string name="diag_auto_subject">光束诊断日志</string>
     <string name="diag_auto_chooser">发送诊断日志</string>
 </resources>

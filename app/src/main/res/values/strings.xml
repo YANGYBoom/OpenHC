@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">OpenHC</string>
+    <string name="app_name">光束</string>
     <string name="home_tagline">开源的华为手机投屏接收端，装在车机上使用。与华为、比亚迪等公司无关。</string>
     <string name="home_version">版本 %1$s</string>
 
@@ -38,7 +38,7 @@
     <string name="hint_preparing">正在读取配置、准备监听…</string>
     <string name="hint_waiting_for_phone">用数据线把华为手机插到车机的 USB 口。手机保持解锁，并关闭 USB 调试。</string>
     <string name="hint_usb_debugging">手机开着 USB 调试时不响应车机。请在手机的「开发人员选项」里关闭「USB 调试」，关闭后会自动继续。</string>
-    <string name="hint_usb_permission_phone">请在车机弹出的对话框里允许 OpenHC 访问这台手机。</string>
+    <string name="hint_usb_permission_phone">请在车机弹出的对话框里允许光束访问这台手机。</string>
     <string name="hint_usb_permission_network">手机已经切换过来，请再允许一次 USB 访问。</string>
     <string name="hint_sending_car_info">正在通知手机切换…</string>
     <string name="hint_phone_switch">等待手机响应。第一次连接这台车机时，手机上会弹出确认框，请点「连接」。</string>
@@ -105,7 +105,7 @@
     <!-- 投屏页 -->
     <string name="projection_waiting_frame">正在等待手机画面…</string>
     <string name="projection_decoder_problem">解码器不可用：%1$s</string>
-    <string name="projection_settings_entry">打开 OpenHC 设置</string>
+    <string name="projection_settings_entry">打开光束设置</string>
 
     <!-- 设置 -->
     <string name="settings_title">设置</string>
@@ -129,19 +129,19 @@
     <string name="settings_bt">车机蓝牙地址</string>
     <string name="settings_bt_current_property">当前使用：%1$s（读自车机系统）</string>
     <string name="settings_bt_current_manual">当前使用：%1$s（手动填写）</string>
-    <string name="settings_bt_current_unavailable">当前：车机系统里读不到。有线照样能连（用 OpenHC 自己生成的固定地址）；无线要在这里填车机真实的蓝牙地址。</string>
+    <string name="settings_bt_current_unavailable">当前：车机系统里读不到。有线照样能连（用光束自己生成的固定地址）；无线要在这里填车机真实的蓝牙地址。</string>
     <string name="settings_bt_manual_label">手动填写（格式 AA:BB:CC:DD:EE:FF）</string>
     <string name="settings_bt_invalid">格式不对，或者是占位地址</string>
     <string name="settings_bt_hint">一般不用填。无线连接优先用车机系统里读到的地址，读不到才用这里填的；有线连接填了就用填的。地址变了，手机会把车机当成另一台车，要重新输连接码配对。</string>
 
     <!-- 通知 -->
     <string name="notification_channel_name">投屏连接</string>
-    <string name="notification_projecting">OpenHC 正在投屏</string>
-    <string name="notification_projecting_text">点按回到 OpenHC</string>
-    <string name="notification_connecting">OpenHC 正在连接手机</string>
+    <string name="notification_projecting">光束正在投屏</string>
+    <string name="notification_projecting_text">点按回到光束</string>
+    <string name="notification_connecting">光束正在连接手机</string>
     <string name="notification_connecting_text">请按车机屏幕上的提示操作</string>
     <string name="notification_pairing_text">请在手机上输入车机屏幕上的连接码</string>
-    <string name="notification_waiting">OpenHC 正在等待手机</string>
+    <string name="notification_waiting">光束正在等待手机</string>
     <string name="notification_waiting_text">用数据线把华为手机插到车机上</string>
     <string name="notification_replug_text">请拔掉数据线，等 5 秒以上再插回</string>
     <string name="notification_stopping_text">正在断开连接</string>
