@@ -192,6 +192,8 @@ class ProjectionView @JvmOverloads constructor(
     override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
         super.onSizeChanged(width, height, oldWidth, oldHeight)
         if (width <= 0 || height <= 0) return
+        // 圆标大小按这块区域的短边算（车机 density 偏低时只靠 dp 会小得看不见），面积变了重新量。
+        settingsBadge.useSize(settingsBadge.sizeFor(minOf(width, height)))
         DisplayArea.onProjectionArea(context, width, height, fullScreen)
         val declaredWidth = DisplayArea.declaredWidth
         val declaredHeight = DisplayArea.declaredHeight
