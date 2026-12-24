@@ -2,6 +2,7 @@ package io.github.gcbond.openhc.core.session
 
 import io.github.gcbond.openhc.core.auth.HiCarAuthAction
 import io.github.gcbond.openhc.core.common.MalformedMessageException
+import io.github.gcbond.openhc.core.common.toHex
 import io.github.gcbond.openhc.core.dmsdp.DmsdpAction
 import io.github.gcbond.openhc.core.dmsdp.DmsdpChannel
 import io.github.gcbond.openhc.core.dmsdp.DmsdpEvent
@@ -604,6 +605,13 @@ class ReceiverSession internal constructor(
                     diag(SessionLayer.DMSDP, o.toString(), out)
                     if (o.action == SERVICE_ACTION_PAUSE && o.serviceType == SERVICE_TYPE_DISPLAY) {
                         out.add(SessionEvent.ProjectionPaused)
+                    }
+                }
+                is DmsdpEvent.UnhandledDeviceData -> {
+                    diag(SessionLayer.DMSDP, o.toString(), out)
+                    // 要摸协议时把完整字节也交出去：预览只留开头 160 字节，转向、距离、路名这些字段在中间或后面。
+                    if (config.recordRawDeviceData) {
+                        diag(SessionLayer.DMSDP, "RAW ${o.module}/${o.type} ${o.data.size}B ${o.data.toHex()}", out)
                     }
                 }
                 is DmsdpEvent -> diag(SessionLayer.DMSDP, o.toString(), out)

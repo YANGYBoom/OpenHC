@@ -146,6 +146,15 @@ internal object DiagnosticsExport {
             ),
         )
         writeCompactLogs(writer, logs, now)
+        // 「记录未知协议报文」打开过才有：完整字节不在上面的运行日志里（预览只留开头，长串还会隐去）。
+        RawProtocolLog.tail()?.let { lines ->
+            writer.write(DiagnosticsReport.section("未知协议报文（完整字节，最新的一批）"))
+            writer.write("格式：月-日 时:分:秒.毫秒 RAW 模块/类型 字节数 十六进制\n")
+            for (line in lines) {
+                writer.write(DiagnosticsReport.redact(line))
+                writer.write("\n")
+            }
+        }
         writer.flush()
     }
 

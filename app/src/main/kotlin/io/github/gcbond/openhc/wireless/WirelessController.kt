@@ -23,6 +23,8 @@ import io.github.gcbond.openhc.connection.DeviceInfo
 import io.github.gcbond.openhc.connection.DisplayPlan
 import io.github.gcbond.openhc.connection.VideoClarity
 import io.github.gcbond.openhc.connection.withClarity
+import io.github.gcbond.openhc.diagnostics.DiagnosticsPreferences
+import io.github.gcbond.openhc.diagnostics.RawProtocolLog
 import io.github.gcbond.openhc.core.common.identity.HostIdentity
 import io.github.gcbond.openhc.core.hisight.AccessUnit
 import io.github.gcbond.openhc.core.hisight.AccessUnitSink
@@ -592,6 +594,7 @@ class WirelessController(
                 mediaKeyInput = MediaKeyPreferences(app).enabled,
                 timeouts = WirelessNetworkPlan.timeouts(),
                 audio = audio,
+                recordRawDeviceData = DiagnosticsPreferences(app).rawDeviceData,
             )
         } catch (e: IllegalArgumentException) {
             return blocked(kind, WirelessNotice.StartFailed("配置不合法：${e.message}"), AutoHold.START_FAILED)
@@ -1168,7 +1171,13 @@ class WirelessController(
 
     /** 会话事件（TCP 段与认证），在协议线程上。 */
     private fun onProtocolEvent(current: Attempt, event: SessionEvent) {
-        if (event is SessionEvent.Diagnostic) Log.d(TAG, "[${current.id}] $event") else Log.i(TAG, "[${current.id}] $event")
+        if (event is SessionEvent.Diagnostic) {
+            Log.d(TAG, "[${current.id}] $event")
+            // 「记录未知协议报文」打开时，把未处理报文的完整字节落到单独的文件里（导出诊断日志时带上）。
+            if (event.message.startsWith(RawProtocolLog.PREFIX)) RawProtocolLog.append(event.message)
+        } else {
+            Log.i(TAG, "[${current.id}] $event")
+        }
         // 在协议线程上同步建好解码器：之后的帧也在这个线程上送，保证第一帧到时解码器已经接上。
         if (event is SessionEvent.VideoNegotiated) prepareDecoder(current, event.video)
         post { onSessionEvent(current, event) }

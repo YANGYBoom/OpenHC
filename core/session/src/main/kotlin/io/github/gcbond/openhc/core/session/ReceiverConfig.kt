@@ -76,6 +76,12 @@ class ReceiverConfig(
      * 声明了手机录音时就改用车机麦克风，车机采不到时对方听不到，所以默认关，由应用按设置和录音权限打开。
      */
     val mic: MicSettings? = null,
+    /**
+     * 把本层不处理的设备消息（[io.github.gcbond.openhc.core.dmsdp.DmsdpEvent.UnhandledDeviceData]）连同完整字节一起
+     * 作为诊断交出来（[SessionEvent.Diagnostic] 里以 `RAW ` 开头的那些）。默认关：正常跑的时候这些报文几千条，
+     * 只有要摸清协议里还有什么东西（例如导航的转向、距离、路名）时才开，由应用侧存成文件。
+     */
+    val recordRawDeviceData: Boolean = false,
 ) {
     /** 本机 deviceId（64 位大写十六进制）：认证里的本机身份、设备会话里的本机标识都用它。 */
     val deviceId: String = NearbySession.deviceId(identity.host, bluetoothAddress)

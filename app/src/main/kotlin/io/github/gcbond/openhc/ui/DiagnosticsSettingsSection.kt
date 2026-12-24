@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import io.github.gcbond.openhc.R
 import io.github.gcbond.openhc.diagnostics.DiagnosticsExport
 import io.github.gcbond.openhc.diagnostics.DiagnosticsPreferences
+import io.github.gcbond.openhc.diagnostics.RawProtocolLog
 
 /**
  * 设置页「诊断」一组：
@@ -32,6 +33,8 @@ internal fun DiagnosticsSettingsSection() {
     var note by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var autoExport by remember { mutableStateOf(preferences.autoExportOnConnect) }
     var email by remember { mutableStateOf(preferences.autoExportEmail) }
+    var raw by remember { mutableStateOf(preferences.rawDeviceData) }
+    var rawSize by remember { mutableStateOf(RawProtocolLog.sizeBytes()) }
     SettingsGroup(stringResource(R.string.settings_group_diagnostics)) {
         GroupRow(spacing = 8.dp) {
             RowHeader(
@@ -85,5 +88,31 @@ internal fun DiagnosticsSettingsSection() {
                 RowNote(stringResource(R.string.settings_diag_email_hint), warn = false)
             }
         }
+        SwitchRow(
+            title = stringResource(R.string.settings_diag_raw),
+            summary = stringResource(R.string.settings_diag_raw_summary),
+            description = stringResource(R.string.settings_diag_raw_hint),
+            checked = raw,
+        ) { on ->
+            raw = on
+            preferences.rawDeviceData = on
+        }
+        if (raw) {
+            GroupRow(spacing = 8.dp) {
+                RowNote(stringResource(R.string.settings_diag_raw_used, readableSize(rawSize)), warn = false)
+                ActionButton(
+                    text = stringResource(R.string.settings_diag_raw_clear),
+                    enabled = rawSize > 0,
+                    onClick = {
+                        RawProtocolLog.clear()
+                        rawSize = 0
+                    },
+                )
+            }
+        }
     }
 }
+
+/** 文件大小的口语写法：不到 1MB 说 KB，否则说 MB。 */
+private fun readableSize(bytes: Long): String =
+    if (bytes < 1024 * 1024) "${(bytes / 1024).coerceAtLeast(1)} KB" else "%.1f MB".format(bytes / 1024.0 / 1024.0)

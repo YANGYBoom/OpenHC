@@ -5,6 +5,7 @@ import io.github.gcbond.openhc.connection.ConnectionController
 import io.github.gcbond.openhc.connection.Phase
 import io.github.gcbond.openhc.diagnostics.DiagnosticsAutoExport
 import io.github.gcbond.openhc.diagnostics.LogRecorder
+import io.github.gcbond.openhc.diagnostics.RawProtocolLog
 import io.github.gcbond.openhc.startup.BootStart
 import io.github.gcbond.openhc.startup.ProjectionSurfacer
 import io.github.gcbond.openhc.wireless.LePairingNames
@@ -59,6 +60,8 @@ class OpenHcApp : Application() {
         LogRecorder.start(this)
         // 「连接后自动导出诊断日志」（默认关）：画面出来一会儿后自动存一份，通知里可以一键发邮件。
         DiagnosticsAutoExport.start(this)
+        // 「记录未知协议报文」（默认关）：开了才把未处理报文的完整字节记进单独的文件。
+        RawProtocolLog.start(this)
         registerActivityLifecycleCallbacks(uiVisibility)
         // 有线开始时无线让出等回连，有线结束后无线再回到等待。
         connection.addHostListener {

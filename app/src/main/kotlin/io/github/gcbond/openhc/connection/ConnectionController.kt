@@ -23,6 +23,8 @@ import io.github.gcbond.openhc.core.session.ReceiverSession
 import io.github.gcbond.openhc.core.session.SessionEvent
 import io.github.gcbond.openhc.core.session.SocketRunner
 import io.github.gcbond.openhc.core.session.VideoParameters
+import io.github.gcbond.openhc.diagnostics.DiagnosticsPreferences
+import io.github.gcbond.openhc.diagnostics.RawProtocolLog
 import io.github.gcbond.openhc.input.MediaKeys
 import io.github.gcbond.openhc.platform.log.Log
 import io.github.gcbond.openhc.platform.media.VideoDecoder
@@ -361,6 +363,7 @@ class ConnectionController(context: Context) {
                 mediaKeyInput = MediaKeyPreferences(app).enabled,
                 audio = audio,
                 mic = mic,
+                recordRawDeviceData = DiagnosticsPreferences(app).rawDeviceData,
             )
         } catch (e: IllegalArgumentException) {
             return block(Notice.StartFailed("配置不合法：${e.message}"))
@@ -491,7 +494,13 @@ class ConnectionController(context: Context) {
 
     /** 会话事件，在协议线程上。 */
     private fun onProtocolEvent(current: Attempt, event: SessionEvent) {
-        if (event is SessionEvent.Diagnostic) Log.d(TAG_SESSION, "[${current.id}] $event") else Log.i(TAG_SESSION, "[${current.id}] $event")
+        if (event is SessionEvent.Diagnostic) {
+            Log.d(TAG_SESSION, "[${current.id}] $event")
+            // 「记录未知协议报文」打开时，把未处理报文的完整字节落到单独的文件里（导出诊断日志时带上）。
+            if (event.message.startsWith(RawProtocolLog.PREFIX)) RawProtocolLog.append(event.message)
+        } else {
+            Log.i(TAG_SESSION, "[${current.id}] $event")
+        }
         when (event) {
             // 在协议线程上同步建好解码器：之后的帧也在这个线程上送，保证第一帧到时解码器已经接上。
             is SessionEvent.VideoNegotiated -> prepareDecoder(current, event.video)

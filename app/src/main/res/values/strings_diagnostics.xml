@@ -15,6 +15,13 @@
     <string name="settings_diag_email">收件邮箱（可选）</string>
     <string name="settings_diag_email_hint">分享邮件时自动填进收件人。只存在本机，不会上传；留空就每次自己选。</string>
 
+    <!-- 设置 → 诊断：记录未知协议报文 -->
+    <string name="settings_diag_raw">记录未知协议报文</string>
+    <string name="settings_diag_raw_summary">摸清 HiCar 协议里还没解析的内容时用</string>
+    <string name="settings_diag_raw_hint">打开后，把手机发来、光束还没解析的协议报文连同完整字节记进一个单独的文件（最多 8MB，满了自动只留后半），导出诊断日志时附在最后。平时不用开：一次连接就有几千条，只有查协议时才看。打开后下一次连接生效。</string>
+    <string name="settings_diag_raw_used">已记录 %1$s</string>
+    <string name="settings_diag_raw_clear">清掉已记录</string>
+
     <!-- 通知 -->
     <string name="diag_auto_channel">诊断日志</string>
     <string name="diag_auto_channel_desc">连接后自动导出诊断日志的提醒</string>

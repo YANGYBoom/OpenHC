@@ -23,9 +23,18 @@ class DiagnosticsPreferences(context: Context) {
         get() = prefs.getString(KEY_EMAIL, null).orEmpty()
         set(value) = prefs.edit { putString(KEY_EMAIL, value.trim()) }
 
+    /**
+     * 记录本层不处理的协议报文的完整字节（默认关），存在 [RawProtocolLog.FILE]，随诊断日志一起导出。
+     * 用来摸清 HiCar 协议里有没有我们还没解析的东西（导航的转向、距离、路名等）；下一次连接生效。
+     */
+    var rawDeviceData: Boolean
+        get() = prefs.getBoolean(KEY_RAW, false)
+        set(value) = prefs.edit { putBoolean(KEY_RAW, value) }
+
     private companion object {
         const val FILE = "openhc-diagnostics"
         const val KEY_AUTO_EXPORT = "auto_export_on_connect"
         const val KEY_EMAIL = "auto_export_email"
+        const val KEY_RAW = "record_raw_device_data"
     }
 }
