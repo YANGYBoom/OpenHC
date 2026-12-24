@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Color
+import android.graphics.Rect
 import android.os.Looper
 import android.util.AttributeSet
 import android.util.Log
@@ -23,6 +24,7 @@ import io.github.gcbond.openhc.platform.media.VideoDecoder
 import io.github.gcbond.openhc.platform.media.VideoViewport
 import io.github.gcbond.openhc.platform.media.onMotionEvent
 import io.github.gcbond.openhc.settings.AppSettings
+import kotlin.math.abs
 import kotlin.math.hypot
 
 /**
@@ -97,6 +99,7 @@ class ProjectionView @JvmOverloads constructor(
     private var attachedDecoder: VideoDecoder? = null
     private var videoWidth = 0
     private var videoHeight = 0
+    private var lastScaleKey: String? = null
     private var barsHidden = false
 
     init {
@@ -179,7 +182,11 @@ class ProjectionView @JvmOverloads constructor(
         super.onLayout(changed, left, top, right, bottom)
         // 显示画面的 Surface 摆在等比缩放后的矩形里，触摸按同一个矩形换算。
         val viewport = viewportFor(right - left, bottom - top)
-        if (viewport != null) surfaceView.layout(viewport.left, viewport.top, viewport.right, viewport.bottom)
+        if (viewport != null) {
+            val rect = surfaceRect(viewport, right - left, bottom - top)
+            surfaceView.layout(rect.left, rect.top, rect.right, rect.bottom)
+            logScale(viewport, right - left, bottom - top)
+        }
         deliver(touchMapper.setViewport(viewport))
         placeBadge()
     }
@@ -251,6 +258,35 @@ class ProjectionView @JvmOverloads constructor(
         surfaceListener?.onSurfaceChanged(null)
         surfaceListener = listener
         surface?.let { listener?.onSurfaceChanged(it) }
+    }
+
+    /**
+     * Surface 要摆的矩形。画面尺寸和视图尺寸只差几个像素时（视图比画布小一两像素、或反过来），按**画面原尺寸**居中摆，
+     * 让解码输出 1:1 上屏；否则那 0.998 倍的非整数缩放会让整屏的字都发虚。差出来的那一两像素落在屏幕边上看不出。
+     */
+    private fun surfaceRect(viewport: VideoViewport, viewWidth: Int, viewHeight: Int): Rect {
+        val near = abs(viewport.width - videoWidth) <= ALMOST_SAME_PX && abs(viewport.height - videoHeight) <= ALMOST_SAME_PX
+        if (!near) return Rect(viewport.left, viewport.top, viewport.right, viewport.bottom)
+        val left = (viewWidth - videoWidth) / 2
+        val top = (viewHeight - videoHeight) / 2
+        return Rect(left, top, left + videoWidth, top + videoHeight)
+    }
+
+    /** 画面被缩放时记一条：拿到车机上的日志就能一眼看出是「声明画布和实际编码尺寸对不上」还是「车机把窗口缩小了」。 */
+    private fun logScale(viewport: VideoViewport, viewWidth: Int, viewHeight: Int) {
+        val key = "${videoWidth}x$videoHeight@${viewWidth}x$viewHeight"
+        if (key == lastScaleKey) return
+        lastScaleKey = key
+        val ratio = viewport.width.toFloat() / videoWidth
+        val describe = when {
+            ratio > 1.001f -> "，画面被放大 ${"%.2f".format(ratio)} 倍（分辨率低于屏幕，字会发虚；把分辨率调到 100% 才 1:1）"
+            ratio < 0.999f -> "，画面被缩小 ${"%.2f".format(1 / ratio)} 倍（分辨率高于屏幕，多余像素没用上）"
+            else -> "，1:1 不缩放"
+        }
+        Log.i(
+            TAG,
+            "画面 ${videoWidth}x$videoHeight 放进 ${viewWidth}x$viewHeight 的视图：显示区 ${viewport.width}x${viewport.height}$describe",
+        )
     }
 
     private fun viewportFor(width: Int, height: Int): VideoViewport? =
@@ -361,6 +397,9 @@ class ProjectionView @JvmOverloads constructor(
 
         /** 按下点在黑边里、离画面边缘不超过这个距离时仍然接受（钳到边缘），方便从边缘滑入的手势。 */
         const val EDGE_SLOP_DP = 24f
+
+        /** 画面和视图差这么几个像素以内时，按画面原尺寸 1:1 摆放，不做那 0.99 倍的插值缩放。 */
+        const val ALMOST_SAME_PX = 8
 
         /** 设置入口离视图边缘（或拖动后贴边）的最小距离。 */
         const val BADGE_MARGIN_DP = 14f
