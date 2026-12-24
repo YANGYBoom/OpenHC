@@ -1,5 +1,7 @@
 package io.github.gcbond.openhc.ui
 
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateDpAsState
@@ -99,19 +101,15 @@ internal fun PageTitle(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** 首页左上角的应用标记：蓝底圆角方块里「HC」。 */
+/** 首页左上角的应用标记：直接用应用图标本体，和桌面图标、通知图标保持一致。 */
 @Composable
 internal fun AppMark(modifier: Modifier = Modifier) {
     val compact = LocalCompact.current
-    Box(
-        modifier
-            .size(if (compact) 36.dp else 42.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(Palette.On),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text("HC", style = TextStyle(fontSize = if (compact) 14.sp else 16.sp, fontWeight = FontWeight.Bold), color = Palette.OnAccent)
-    }
+    Image(
+        painter = painterResource(R.drawable.ic_app_mark),
+        contentDescription = null,
+        modifier = modifier.size(if (compact) 36.dp else 42.dp),
+    )
 }
 
 /** 顶栏的「设置」「返回」：图标加字的圆角按钮。 */

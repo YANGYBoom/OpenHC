@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 单色图标层（Android 13+ 主题图标）：手机屏 + 车机屏 + 投屏光轨。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:pivotX="54" android:pivotY="54">
+        <group android:pivotX="43" android:pivotY="47" android:rotation="-9">
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M39,29h8a6,6 0 0 1 6,6v24a6,6 0 0 1 -6,6h-8a6,6 0 0 1 -6,-6v-24a6,6 0 0 1 6,-6z" />
+        </group>
+        <group android:pivotX="65" android:pivotY="68" android:rotation="7">
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M50,55h26a5,5 0 0 1 5,5v18a5,5 0 0 1 -5,5h-26a5,5 0 0 1 -5,-5v-18a5,5 0 0 1 5,-5z" />
+        </group>
+        <path
+            android:pathData="M44,49C50,55.5 58.5,63 70,67"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="3"
+            android:strokeLineCap="round" />
+    </group>
+</vector>
