@@ -46,6 +46,34 @@ internal object DiagnosticsExport {
         class Failed(val reason: String) : Result()
     }
 
+    /** 只导出最近这么久：一次连接从建链到出画面、稳定下来都在里面，再往前的东西对排查没用。 */
+    private const val WINDOW_MS = 12 * 60 * 1000L
+
+    private const val DAY_MS = 24 * 60 * 60 * 1000L
+
+    private const val MINUTE_MS = 60 * 1000L
+
+    /** OpenHC 自己的标签全留；系统日志只留这几条真正能说明问题的（surface 生死、崩溃、蓝牙套接字、活动栈）。 */
+    private val KEEP_TAGS = setOf(
+        "SurfaceView",
+        "AndroidRuntime",
+        "ActivityManager",
+        "ActivityTaskManager",
+        "BluetoothGattServer",
+        "BluetoothSocket",
+    )
+
+    /** `logcat -v threadtime`：`12-24 00:26:05.712 27506 27643 I OpenHC-Wireless: …`。 */
+    private val LINE = Regex(
+        """^(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})\.(\d{3})\s+\d+\s+\d+\s+[VDIWEF]\s+(\S+?)\s*:""",
+    )
+
+    /** 诊断记录自己插的标记行：`===== 12-24 22:49:18.318 OpenHC 诊断记录：进程 123 开始记录 =====`（同样取月日时分秒毫秒）。 */
+    private val MARK = Regex("""^===== (\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})\.(\d{3}) OpenHC 诊断记录""")
+
+    /** 未处理的 HiCar 报文里的消息类型：`Diagnostic(DMSDP: …, type=503, …`。 */
+    private val DMSDP_TYPE = Regex("""type=(\d+),""")
+
     fun export(context: Context): Result {
         val app = context.applicationContext ?: context
         LogRecorder.flush()
@@ -107,22 +135,135 @@ internal object DiagnosticsExport {
         writer.write(DiagnosticsReport.header(facts(app, now)))
         LogRecorder.crashFile()?.let {
             writer.write(DiagnosticsReport.section("上次崩溃的记录"))
-            copy(it, writer)
+            copyAll(it, writer)
         }
         val logs = LogRecorder.logFiles()
-        writer.write(DiagnosticsReport.section(if (logs.isEmpty()) "运行日志（没有记录：可能这台车机不让本应用读日志）" else "运行日志（旧的在前）"))
-        for (file in logs) copy(file, writer)
+        writer.write(
+            DiagnosticsReport.section(
+                if (logs.isEmpty()) "运行日志（没有记录：可能这台车机不让本应用读日志）"
+                else "运行日志（最近 ${WINDOW_MS / 60_000} 分钟，旧的在前；只留 OpenHC 自己的记录和几条关键系统记录，" +
+                    "各家系统自己的刷屏日志、重复的协议报文已折叠，末尾有省略统计）",
+            ),
+        )
+        writeCompactLogs(writer, logs, now)
         writer.flush()
     }
 
-    /** 逐行抄进导出文件，抄的时候遮掉完整地址（[DiagnosticsReport.redact]）。 */
-    private fun copy(file: File, writer: Writer) {
+    /** 整份抄进去（崩溃记录用：本来就短）。抄的时候遮掉完整地址。 */
+    private fun copyAll(file: File, writer: Writer) {
         file.bufferedReader(Charsets.UTF_8).useLines { lines ->
             for (line in lines) {
                 writer.write(DiagnosticsReport.redact(line))
                 writer.write("\n")
             }
         }
+    }
+
+    /**
+     * 只抄最近 [WINDOW_MS] 的、有用的行：
+     * - 系统、驱动、图形栈自己的刷屏日志（某家的 `OplusFeedbackInfo`、`mali_gralloc` 之类）一行几百条，只看标签就整批丢掉，末尾报个数；
+     * - OpenHC 自己和少数几条关键系统标签（SurfaceView 的 surface 生死、崩溃、蓝牙套接字）整行留着；
+     * - HiCar 协议里我们没处理的报文（`Diagnostic(DMSDP: … type=N …)`）同一种 type 只留第一条，末尾报每种出现多少次——
+     *   排查协议时看类型和样例就够了，重复的几千行没用。
+     */
+    private fun writeCompactLogs(writer: Writer, files: List<File>, now: Date) {
+        val nowYear = java.util.Calendar.getInstance().apply { time = now }.get(java.util.Calendar.YEAR)
+        val dropped = LinkedHashMap<String, Int>()
+        val folded = LinkedHashMap<String, Int>()
+        var tooOld = 0
+        var kept = 0
+        for (file in files) {
+            file.bufferedReader(Charsets.UTF_8).useLines { lines ->
+                for (line in lines) {
+                    // 诊断记录自己插的标记行（进程开始记录、logcat 重启等）：留着，它们是时间轴；同样只留窗口里的。
+                    if (line.startsWith("=====")) {
+                        val mark = MARK.find(line)
+                        if (mark != null) {
+                            val age = now.time - stampMillis(mark.groupValues, nowYear)
+                            if (age > WINDOW_MS || age < -MINUTE_MS) {
+                                tooOld++
+                                continue
+                            }
+                        }
+                        writer.write(DiagnosticsReport.redact(line))
+                        writer.write("\n")
+                        kept++
+                        continue
+                    }
+                    val parsed = LINE.find(line)
+                    if (parsed == null) {
+                        dropped.merge("其他（非标准格式）", 1, Int::plus)
+                        continue
+                    }
+                    val tag = parsed.groupValues[7].trim()
+                    if (tag !in KEEP_TAGS && !tag.startsWith("OpenHC-")) {
+                        dropped.merge(tag, 1, Int::plus)
+                        continue
+                    }
+                    // 只按真实时间比：日志文件里可能还留着几天前的轮转内容，跨午夜（前一晚的行）照样算在窗口里。
+                    val age = now.time - stampMillis(parsed.groupValues, nowYear)
+                    if (age > WINDOW_MS || age < -MINUTE_MS) {
+                        tooOld++
+                        continue
+                    }
+                    if (tag == "OpenHC-Wireless" && "Diagnostic(DMSDP:" in line) {
+                        val type = DMSDP_TYPE.find(line)?.groupValues?.get(1)
+                        if (type != null) {
+                            val seen = folded[type]
+                            if (seen != null) {
+                                folded[type] = seen + 1
+                                continue
+                            }
+                            folded[type] = 0
+                        }
+                    }
+                    writer.write(DiagnosticsReport.redact(line))
+                    writer.write("\n")
+                    kept++
+                }
+            }
+        }
+        writer.write(DiagnosticsReport.section("省略统计"))
+        writer.write("保留 $kept 行")
+        if (tooOld > 0) writer.write("；另有 $tooOld 行早于最近 ${WINDOW_MS / 60_000} 分钟，已省")
+        writer.write("\n")
+        if (dropped.isEmpty()) {
+            writer.write("没有省略系统日志\n")
+        } else {
+            val top = dropped.entries.sortedByDescending { it.value }.take(12)
+            val rest = dropped.size - top.size
+            writer.write("省掉的系统日志共 ${dropped.values.sum()} 行：")
+            writer.write(top.joinToString("、") { "${it.key} ${it.value}" })
+            if (rest > 0) writer.write("、另有 $rest 个标签")
+            writer.write("\n")
+        }
+        if (folded.isEmpty()) {
+            writer.write("没有重复的协议报文\n")
+        } else {
+            val top = folded.entries.sortedByDescending { it.value }.take(16)
+            val rest = folded.size - top.size
+            writer.write("协议报文按 type 折叠（每种只留第一条）：")
+            writer.write(top.joinToString("、") { "type=${it.key} 出现 ${it.value + 1} 次" })
+            if (rest > 0) writer.write("、另有 $rest 种")
+            writer.write("\n")
+        }
+    }
+
+    /**
+     * 行首的 `MM-dd HH:mm:ss.SSS`（日志里不带年）换成毫秒时间戳，按今年的年份补：算出来比现在晚一天以上说明是去年 12 月
+     * 的行（今年 1 月导出），减一年。
+     */
+    private fun stampMillis(g: List<String>, year: Int): Long {
+        val calendar = java.util.Calendar.getInstance()
+        calendar.clear()
+        calendar.set(year, g[1].toInt() - 1, g[2].toInt(), g[3].toInt(), g[4].toInt(), g[5].toInt())
+        calendar.set(java.util.Calendar.MILLISECOND, g[6].toInt())
+        var stamp = calendar.timeInMillis
+        if (stamp > System.currentTimeMillis() + DAY_MS) {
+            calendar.set(year - 1, g[1].toInt() - 1, g[2].toInt(), g[3].toInt(), g[4].toInt(), g[5].toInt())
+            stamp = calendar.timeInMillis
+        }
+        return stamp
     }
 
     private fun facts(app: Context, now: Date): List<Pair<String, String>> {

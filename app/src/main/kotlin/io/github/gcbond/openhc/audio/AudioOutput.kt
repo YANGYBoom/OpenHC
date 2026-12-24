@@ -44,6 +44,11 @@ internal class AudioOutput(
     private val attemptId: Int,
     /** 无线连接：音乐和导航多垫 [WIRELESS_CUSHION_MILLIS]（[AudioTuning.withCushion]），电话、提示与语音、铃声不垫。 */
     private val wireless: Boolean = false,
+    /**
+     * 无线是 WiFi 直连（我们自己当组主，不跟着车机的信道走）：车机系统扫描 WiFi 造成的 0.1～0.3 秒停顿在这里不会发生，
+     * 垫底只要 [WIRELESS_DIRECT_CUSHION_MILLIS]，声音能比热点模式近 200ms。
+     */
+    private val directLink: Boolean = false,
     /** 我们是不是在替手机拿着媒体焦点，变化时在焦点线程上回调（媒体按钮会话跟着它建和关）。 */
     private val mediaFocusChanged: (Boolean) -> Unit = {},
     /** 把车机的焦点变化告诉手机（实现方投到协议线程上发）。 */
@@ -324,7 +329,8 @@ internal class AudioOutput(
         val cushioned = wireless && (usage == AudioUsage.MEDIA || usage == AudioUsage.NAVIGATION)
         // 垫了底的两路留住晚到的数据（调试构建可以用 debug.openhc.audio_legacy 切回旧做法对照）。
         val keepLate = cushioned && !DebugOverrides.legacyAudioBuffer
-        val chosen = if (cushioned) tuning.withCushion(WIRELESS_CUSHION_MILLIS, keepLate) else tuning
+        val cushion = if (directLink) WIRELESS_DIRECT_CUSHION_MILLIS else WIRELESS_CUSHION_MILLIS
+        val chosen = if (cushioned) tuning.withCushion(cushion, keepLate) else tuning
         // 导航那一路按设置加增益，其余用途 gainFor 恒为 1。
         stream.player = AudioPlayer(format, stream, chosen, usage, chosen.gainFor(usage))
         volumes[usage]?.let { stream.player.setVolume(it) }
@@ -386,6 +392,12 @@ internal class AudioOutput(
 
         /** 无线时音乐和导航多攒的毫秒数：车机扫描 WiFi 时投屏信道一次停 0.1～0.3 秒，留点余量。 */
         const val WIRELESS_CUSHION_MILLIS = 300
+
+        /**
+         * WiFi 直连（我们当组主、不跟着车机信道）时多攒的毫秒数：没有车机扫描那一下，留够普通抖动就行。
+         * 起播 180ms、削峰目标 200ms，声音比热点模式近 200ms（音轨和硬件那两段不变）。
+         */
+        const val WIRELESS_DIRECT_CUSHION_MILLIS = 100
 
         /** 同一路隔了这么久才来下一包就记一行（见 [noteGap]）：正常每包 5～21ms，网络停顿一次 100ms 以上。 */
         const val GAP_LOG_MILLIS = 150L
