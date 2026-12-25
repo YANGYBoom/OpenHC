@@ -2,6 +2,8 @@ package io.github.gcbond.openhc.ui
 
 import android.os.Handler
 import android.os.Looper
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -34,6 +36,24 @@ internal fun DiagnosticsSettingsSection() {
     var autoExport by remember { mutableStateOf(preferences.autoExportOnConnect) }
     var email by remember { mutableStateOf(preferences.autoExportEmail) }
     var raw by remember { mutableStateOf(preferences.rawDeviceData) }
+    // 「另存到…」：系统文件选择器挑位置（U 盘、车机别的分区），选中后把同一份诊断内容写过去。
+    val saveTo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true
+        note = null
+        val app = context.applicationContext
+        val main = Handler(Looper.getMainLooper())
+        Thread({
+            val result = DiagnosticsExport.exportTo(app, uri)
+            main.post {
+                busy = false
+                note = when (result) {
+                    is DiagnosticsExport.Result.Saved -> app.getString(R.string.settings_diag_saved_as, uri.toString()) to false
+                    is DiagnosticsExport.Result.Failed -> app.getString(R.string.settings_diag_failed, result.reason) to true
+                }
+            }
+        }, "OpenHC-DiagExport").start()
+    }
     var rawSize by remember { mutableStateOf(RawProtocolLog.sizeBytes()) }
     SettingsGroup(stringResource(R.string.settings_group_diagnostics)) {
         GroupRow(spacing = 8.dp) {
@@ -41,6 +61,11 @@ internal fun DiagnosticsSettingsSection() {
                 stringResource(R.string.settings_diag_export),
                 stringResource(R.string.settings_diag_export_hint),
                 summary = stringResource(R.string.settings_diag_export_summary),
+            )
+            ActionButton(
+                text = stringResource(R.string.settings_diag_save_as),
+                enabled = !busy,
+                onClick = { if (!busy) saveTo.launch(DiagnosticsExport.suggestedName()) },
             )
             ActionButton(
                 text = stringResource(if (busy) R.string.settings_diag_exporting else R.string.settings_diag_export_button),

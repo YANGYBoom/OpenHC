@@ -6,6 +6,9 @@
     <string name="settings_diag_export_hint">把光束最近的运行记录存成一个文件（安卓 10 起在「下载/光束」文件夹），反馈问题时附上。不含密码和密钥，手机、车机的地址只留首尾几位。</string>
     <string name="settings_diag_export_button">导出</string>
     <string name="settings_diag_exporting">正在导出…</string>
+    <string name="settings_diag_save_as">另存到…</string>
+    <string name="settings_diag_save_as_hint">车机上取文件用这个：插好 U 盘后点「另存到…」，在系统的文件选择器里选 U 盘，存完把 U 盘插到电脑上拷出来。</string>
+    <string name="settings_diag_saved_as">已保存：%1$s</string>
     <string name="settings_diag_saved">已保存：%1$s。报告问题时把这个文件附上（可以用车机的文件管理拷到 U 盘再上传）。</string>
     <string name="settings_diag_failed">没导出来：%1$s</string>
 

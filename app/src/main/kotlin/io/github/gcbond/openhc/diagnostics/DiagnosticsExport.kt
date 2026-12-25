@@ -88,6 +88,28 @@ internal object DiagnosticsExport {
         }
     }
 
+    /** 让用户自己挑保存位置（系统文件选择器）：U 盘、车机的其他分区、网盘客户端都行，不需要存储权限。 */
+    fun exportTo(context: Context, uri: Uri): Result {
+        val app = context.applicationContext ?: context
+        LogRecorder.flush()
+        val now = Date()
+        return try {
+            val out = app.contentResolver.openOutputStream(uri) ?: return Result.Failed("打不开这个位置")
+            out.use { writeReport(app, it, now) }
+            Result.Saved(uri.toString(), uri)
+        } catch (e: IOException) {
+            Result.Failed(describe(e))
+        } catch (e: RuntimeException) {
+            Result.Failed(describe(e))
+        } catch (e: SecurityException) {
+            Result.Failed("没有写入这个位置的权限")
+        }
+    }
+
+    /** 「另存到…」时文件选择器里的默认文件名。 */
+    fun suggestedName(): String =
+        DiagnosticsReport.fileName(SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()))
+
     @TargetApi(Build.VERSION_CODES.Q)
     private fun saveToDownloads(app: Context, name: String, now: Date): Result {
         val resolver = app.contentResolver
